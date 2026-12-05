@@ -9,7 +9,6 @@
  *
  * @var string $header
  * @var string $title
- * @var string $date
  * @var string $intro
  * @var array  $groups
  * @var string $footer
@@ -36,9 +35,6 @@ if ( '' !== $header ) {
 }
 if ( '' !== $title ) {
 	$blocks[] = '<h1>' . $title . '</h1>';
-}
-if ( '' !== $date ) {
-	$blocks[] = '<p>' . $date . '</p>';
 }
 if ( '' !== $intro ) {
 	$blocks[] = '<p>' . $intro . '</p>';

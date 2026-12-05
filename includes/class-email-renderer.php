@@ -237,21 +237,11 @@ class Email_Renderer {
 		$footer = self::branding( $issue_id, 'footer', $format, $settings );
 		$title  = self::compose_title_items( $title_items, $formatting, $format );
 		$intro  = self::compose_description_items( $intro_items, $formatting, $format );
-		$date   = '';
-
-		$issue_date = nlwp_sanitize_date( (string) get_post_meta( $issue_id, '_nlwp_issue_date', true ) );
-		if ( '' !== $issue_date ) {
-			$label = self::setting_text( 'issue_date_label', $primary, $settings );
-			$value = Content::format_date( $issue_date, $primary, $settings );
-			$date  = '' !== $label ? $label . ': ' . $value : $value;
-			$date  = self::clean_text( $date, $format );
-		}
 
 		return array(
 			'subject'    => self::subject( $issue_id, $settings ),
 			'header'     => $header,
 			'title'      => $title,
-			'date'       => $date,
 			'intro'      => $intro,
 			'groups'     => $data_groups,
 			'footer'     => $footer,
@@ -413,19 +403,6 @@ class Email_Renderer {
 		}
 
 		return $text;
-	}
-
-	/**
-	 * Read a translated settings string in the primary language.
-	 *
-	 * @param string $key      String key.
-	 * @param string $lang     Language code.
-	 * @param array  $settings Settings.
-	 * @return string
-	 */
-	private static function setting_text( string $key, string $lang, array $settings ): string {
-		unset( $settings );
-		return (string) Translations::get_setting_string( $key, $lang, true );
 	}
 
 	/**

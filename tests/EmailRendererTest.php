@@ -98,10 +98,15 @@ class EmailRendererTest extends EmailTestCase {
 	public function test_plain_body_content(): void {
 		$body = $this->plain()['body'];
 
-		foreach ( array( 'November issue', 'Marraskuun numero', 'Date: 13.11.2026', 'Guild events', 'Kilta', 'Autumn meeting', 'Syyskokous', 'Tapaa kilta.', '---', 'https://example.test' ) as $text ) {
+		foreach ( array( 'November issue', 'Marraskuun numero', 'Guild events', 'Kilta', 'Autumn meeting', 'Syyskokous', 'Tapaa kilta.', '---', 'https://example.test' ) as $text ) {
 			$this->assertStringContainsString( $text, $body );
 		}
 		$this->assertStringNotContainsString( '<p>', $body );
+	}
+
+	public function test_email_has_no_issue_date(): void {
+		$this->assertStringNotContainsString( '13.11.2026', $this->plain()['body'] );
+		$this->assertStringNotContainsString( '13.11.2026', $this->html()['body'] );
 	}
 
 	public function test_plain_body_has_no_language_labels(): void {

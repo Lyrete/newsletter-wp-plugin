@@ -2,14 +2,13 @@
 /**
  * Plain-text email template.
  *
- * Layout: header, title, date and intro; an event list grouped by category;
+ * Layout: header, title and intro; an event list grouped by category;
  * then every event as one numbered run, each followed by a divider; footer.
  *
  * @package NewsletterPublisher
  *
  * @var string $header
  * @var string $title
- * @var string $date
  * @var string $intro
  * @var array  $groups
  * @var string $footer
@@ -34,8 +33,7 @@ $nlwp_heading = static function ( array $event, string $title_key ): string {
 
 $blocks = array();
 
-$top = array_filter( array( $title, $date ), 'strlen' );
-foreach ( array( $header, implode( "\n", $top ), $intro ) as $piece ) {
+foreach ( array( $header, $title, $intro ) as $piece ) {
 	if ( '' !== $piece ) {
 		$blocks[] = $piece;
 	}

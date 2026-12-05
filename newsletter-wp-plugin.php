@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Newsletter Publisher
  * Description: Publish multilingual newsletter issues on your website with configurable layouts, categories, events and appearance.
- * Version: 0.3.0
+ * Version: 0.3.1
  * Requires at least: 6.4
  * Requires PHP: 8.5
  * Author: Tommi Alajoki
@@ -14,7 +14,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NLWP_VERSION', '0.3.0' );
+define( 'NLWP_VERSION', '0.3.1' );
 define( 'NLWP_FILE', __FILE__ );
 define( 'NLWP_DIR', plugin_dir_path( __FILE__ ) );
 define( 'NLWP_URL', plugin_dir_url( __FILE__ ) );

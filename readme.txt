@@ -4,7 +4,7 @@ Tags: newsletter, events, multilingual, gutenberg, shortcode
 Requires at least: 6.4
 Tested up to: 6.8
 Requires PHP: 8.5
-Stable tag: 0.3.0
+Stable tag: 0.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -111,6 +111,9 @@ The text falls back to the next language in the order set under Settings → Lan
 4. Email compose screen with language and formatting controls.
 
 == Changelog ==
+
+= 0.3.1 =
+* Removed: The issue date is no longer shown under the title in emails. Event dates are unchanged, and the website still shows the issue date when it is turned on.
 
 = 0.3.0 =
 * Changed: All languages are now stored the same way, as translations. There is no default language. The order on Settings → Languages decides which language is used when none is requested, and missing text falls back down that list.
