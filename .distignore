@@ -12,6 +12,7 @@ dist
 docker
 docker-compose*.yml
 README.md
+Makefile
 tests
 node_modules
 vendor

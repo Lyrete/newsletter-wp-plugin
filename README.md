@@ -165,3 +165,11 @@ The setup service updates WordPress `home` and `siteurl` to match the new port. 
 - Changing `WP_ADMIN_USER` or `WP_ADMIN_PASSWORD` after installation does not change the existing account. Reset the volumes or update the user through WordPress/WP-CLI.
 - WordPress core and uploads are stored in the `wp_data` volume, so changing the WordPress image tag does not replace an existing core install. Use `docker compose down -v` for a clean install.
 - The plugin mount is read-only, so WordPress cannot modify the repository files.
+
+## Releasing
+
+1. Run `make bump` and choose 1 (major), 2 (minor) or 3 (patch), or type a version. `make bump VERSION=patch` (or `major`, `minor`, `1.2.3`) skips the menu. This updates `NLWP_VERSION` and the plugin header in `newsletter-wp-plugin.php`, `Stable tag` in `readme.txt`, and `Project-Id-Version` in the `.pot` file.
+2. Add a changelog section for the new version to `readme.txt`.
+3. Commit, push, and tag the commit with `vX.Y.Z`.
+
+`make` with no target lists the other shortcuts (`make test`, `make build`).
