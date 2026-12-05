@@ -179,90 +179,49 @@ class Admin_Email {
 		echo '<input type="hidden" name="issue_id" value="' . esc_attr( (string) $issue->ID ) . '">';
 		wp_nonce_field( self::NONCE . '_' . $issue->ID );
 
-		echo '<table class="form-table" role="presentation"><tbody>';
+		echo '<table class="form-table nlwp-compact-table" role="presentation"><tbody>';
 
 		echo '<tr><th scope="row"><label for="nlwp-email-recipients">' . esc_html__( 'Recipients', 'newsletter-wp-plugin' ) . '</label></th><td>';
-		echo '<textarea id="nlwp-email-recipients" class="large-text code" rows="4" name="recipients">' . esc_textarea( $recipients ) . '</textarea>';
-		echo '<p class="description">' . esc_html__( 'One address per line, or separate addresses with commas. Recipients are sent as Bcc.', 'newsletter-wp-plugin' ) . '</p>';
+		echo '<textarea id="nlwp-email-recipients" class="large-text code" rows="3" name="recipients">' . esc_textarea( $recipients ) . '</textarea>';
+		echo '<p class="description">' . esc_html__( 'One address per line, or separated with commas. Recipients are sent as Bcc.', 'newsletter-wp-plugin' ) . '</p>';
 		echo '</td></tr>';
 
 		echo '<tr><th scope="row"><label for="nlwp-email-subject">' . esc_html__( 'Subject', 'newsletter-wp-plugin' ) . '</label></th><td>';
 		echo '<input type="text" id="nlwp-email-subject" class="large-text" name="subject" value="' . esc_attr( $subject ) . '" placeholder="' . esc_attr( $plain['subject'] ) . '">';
-		echo '<p class="description">' . esc_html__( 'Leave empty to use the issue title in the primary email language.', 'newsletter-wp-plugin' ) . '</p>';
-		echo '</td></tr>';
+		echo '<p class="description">';
+		echo esc_html(
+			sprintf(
+				/* translators: %s: email format name. */
+				__( 'Leave empty to use the issue title in the primary language. Sent as %s (change on the Email settings tab).', 'newsletter-wp-plugin' ),
+				'html' === $format ? __( 'minimal HTML', 'newsletter-wp-plugin' ) : __( 'plain text', 'newsletter-wp-plugin' )
+			)
+		);
+		echo '</p></td></tr>';
 
-		echo '<tr><th scope="row">' . esc_html__( 'Email format', 'newsletter-wp-plugin' ) . '</th><td>';
-		echo '<p><code>' . esc_html( 'html' === $format ? __( 'Minimal HTML', 'newsletter-wp-plugin' ) : __( 'Plain text', 'newsletter-wp-plugin' ) ) . '</code></p>';
-		echo '<p class="description">' . esc_html__( 'The sending format is configured on the Email settings tab.', 'newsletter-wp-plugin' ) . '</p>';
-		echo '</td></tr>';
+		Admin_Fields::language_order_row( __( 'Languages', 'newsletter-wp-plugin' ), 'formatting[languages]', $languages, $formatting['languages'] );
+		Settings_Page::composition_rows( $formatting, static function ( string $name ): string {
+			return 'formatting[' . $name . ']';
+		} );
 
-		echo '<tr><th scope="row">' . esc_html__( 'Languages in this email', 'newsletter-wp-plugin' ) . '</th><td>';
-		echo '<fieldset class="nlwp-email-languages">';
-		foreach ( $languages as $language ) {
-			$code = (string) $language['code'];
-			echo '<label class="nlwp-email-language"><input type="checkbox" name="formatting[languages][]" value="' . esc_attr( $code ) . '"' . checked( in_array( $code, $formatting['languages'], true ), true, false ) . '> ';
-			echo '<span>' . esc_html( $language['label'] ) . ' <code>' . esc_html( $code ) . '</code></span></label>';
+		foreach ( array( 'header' => __( 'Header', 'newsletter-wp-plugin' ), 'footer' => __( 'Footer', 'newsletter-wp-plugin' ) ) as $part => $label ) {
+			$default  = (string) ( $settings['email'][ $part ] ?? '' );
+			$override = '1' === (string) get_post_meta( $issue->ID, '_nlwp_email_' . $part . '_override', true );
+			$value    = $override ? (string) get_post_meta( $issue->ID, '_nlwp_email_' . $part, true ) : $default;
+			$id       = 'nlwp-email-' . $part;
+
+			echo '<tr class="nlwp-branding-row"><th scope="row"><label for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label></th><td>';
+			echo '<label class="nlwp-branding-toggle"><input type="checkbox" name="' . esc_attr( $part ) . '_override" value="1"' . checked( $override, true, false ) . '> ' . esc_html__( 'Override for this issue', 'newsletter-wp-plugin' ) . '</label>';
+			echo '<div class="nlwp-branding-default"' . ( $override ? ' hidden' : '' ) . '>';
+			echo '' !== trim( $default )
+				? '<pre class="nlwp-branding-preview">' . esc_html( $default ) . '</pre>'
+				: '<p class="description">' . esc_html__( 'No default set on the Email settings tab.', 'newsletter-wp-plugin' ) . '</p>';
+			echo '</div>';
+			echo '<div class="nlwp-branding-custom"' . ( $override ? '' : ' hidden' ) . '>';
+			echo '<textarea id="' . esc_attr( $id ) . '" class="large-text code" rows="3" name="' . esc_attr( $part ) . '">' . esc_textarea( $value ) . '</textarea>';
+			echo '<p class="description">' . esc_html__( 'HTML is allowed. Leave empty to send this issue without it.', 'newsletter-wp-plugin' ) . '</p>';
+			echo '</div>';
+			echo '</td></tr>';
 		}
-		echo '</fieldset>';
-		echo '<p class="description">' . esc_html__( 'Selected languages are combined into one email. If none are selected, the primary language is used.', 'newsletter-wp-plugin' ) . '</p>';
-		echo '</td></tr>';
-
-		echo '<tr><th scope="row"><label for="nlwp-email-primary">' . esc_html__( 'Primary language', 'newsletter-wp-plugin' ) . '</label></th><td>';
-		echo '<select id="nlwp-email-primary" name="formatting[primary_language]">';
-		foreach ( $languages as $language ) {
-			echo '<option value="' . esc_attr( (string) $language['code'] ) . '"' . selected( $formatting['primary_language'], (string) $language['code'], false ) . '>' . esc_html( $language['label'] ) . '</option>';
-		}
-		echo '</select>';
-		echo '<p class="description">' . esc_html__( 'The subject, header, footer and interface labels use the primary language.', 'newsletter-wp-plugin' ) . '</p>';
-		echo '</td></tr>';
-
-		echo '</tbody></table>';
-
-		echo '<h2>' . esc_html__( 'Title formatting', 'newsletter-wp-plugin' ) . '</h2>';
-		echo '<p class="description">' . esc_html__( 'Applies to the issue title, category labels and event titles.', 'newsletter-wp-plugin' ) . '</p>';
-		echo '<table class="form-table" role="presentation"><tbody>';
-
-		echo '<tr><th scope="row"><label for="nlwp-email-title-layout">' . esc_html__( 'Title layout', 'newsletter-wp-plugin' ) . '</label></th><td>';
-		echo '<select id="nlwp-email-title-layout" name="formatting[title_layout]">';
-		echo '<option value="inline"' . selected( $formatting['title_layout'], 'inline', false ) . '>' . esc_html__( 'Inline', 'newsletter-wp-plugin' ) . '</option>';
-		echo '<option value="block"' . selected( $formatting['title_layout'], 'block', false ) . '>' . esc_html__( 'Own line per language', 'newsletter-wp-plugin' ) . '</option>';
-		echo '</select></td></tr>';
-
-		echo '<tr><th scope="row"><label for="nlwp-email-title-separator">' . esc_html__( 'Title separator', 'newsletter-wp-plugin' ) . '</label></th><td>';
-		echo '<input type="text" id="nlwp-email-title-separator" class="regular-text" name="formatting[title_separator]" value="' . esc_attr( $formatting['title_separator'] ) . '">';
-		echo '</td></tr>';
-
-		echo '<tr><th scope="row">' . esc_html__( 'Language labels', 'newsletter-wp-plugin' ) . '</th><td>';
-		echo '<label><input type="checkbox" name="formatting[title_labels]" value="1"' . checked( ! empty( $formatting['title_labels'] ), true, false ) . '> ' . esc_html__( 'Prefix titles with a language label', 'newsletter-wp-plugin' ) . '</label>';
-		echo '</td></tr>';
-
-		echo '<tr><th scope="row"><label for="nlwp-email-label-format">' . esc_html__( 'Language label format', 'newsletter-wp-plugin' ) . '</label></th><td>';
-		echo '<select id="nlwp-email-label-format" name="formatting[label_format]">';
-		echo '<option value="short"' . selected( $formatting['label_format'], 'short', false ) . '>' . esc_html__( 'Short code (EN)', 'newsletter-wp-plugin' ) . '</option>';
-		echo '<option value="name"' . selected( $formatting['label_format'], 'name', false ) . '>' . esc_html__( 'Language name', 'newsletter-wp-plugin' ) . '</option>';
-		echo '<option value="code"' . selected( $formatting['label_format'], 'code', false ) . '>' . esc_html__( 'Code (en)', 'newsletter-wp-plugin' ) . '</option>';
-		echo '</select></td></tr>';
-
-		echo '</tbody></table>';
-
-		echo '<h2>' . esc_html__( 'Description formatting', 'newsletter-wp-plugin' ) . '</h2>';
-		echo '<p class="description">' . esc_html__( 'Applies to the issue introduction and event descriptions.', 'newsletter-wp-plugin' ) . '</p>';
-		echo '<table class="form-table" role="presentation"><tbody>';
-
-		echo '<tr><th scope="row"><label for="nlwp-email-description-separator">' . esc_html__( 'Description separator', 'newsletter-wp-plugin' ) . '</label></th><td>';
-		echo '<select id="nlwp-email-description-separator" name="formatting[description_separator]">';
-		echo '<option value="none"' . selected( $formatting['description_separator'], 'none', false ) . '>' . esc_html__( 'Blank line', 'newsletter-wp-plugin' ) . '</option>';
-		echo '<option value="line"' . selected( $formatting['description_separator'], 'line', false ) . '>' . esc_html__( 'Horizontal line', 'newsletter-wp-plugin' ) . '</option>';
-		echo '<option value="custom"' . selected( $formatting['description_separator'], 'custom', false ) . '>' . esc_html__( 'Custom separator', 'newsletter-wp-plugin' ) . '</option>';
-		echo '</select></td></tr>';
-
-		echo '<tr><th scope="row"><label for="nlwp-email-description-custom">' . esc_html__( 'Custom separator', 'newsletter-wp-plugin' ) . '</label></th><td>';
-		echo '<input type="text" id="nlwp-email-description-custom" class="regular-text" name="formatting[description_custom_separator]" value="' . esc_attr( $formatting['description_custom_separator'] ) . '">';
-		echo '</td></tr>';
-
-		echo '<tr><th scope="row">' . esc_html__( 'Language labels', 'newsletter-wp-plugin' ) . '</th><td>';
-		echo '<label><input type="checkbox" name="formatting[description_labels]" value="1"' . checked( ! empty( $formatting['description_labels'] ), true, false ) . '> ' . esc_html__( 'Prefix descriptions with a language label', 'newsletter-wp-plugin' ) . '</label>';
-		echo '</td></tr>';
 
 		echo '</tbody></table>';
 
@@ -340,6 +299,16 @@ class Admin_Email {
 		update_post_meta( $issue_id, Email_Renderer::META_FORMATTING, wp_slash( $formatting ) );
 		update_post_meta( $issue_id, '_nlwp_email_recipients', sanitize_textarea_field( wp_unslash( (string) ( $_POST['recipients'] ?? '' ) ) ) );
 		update_post_meta( $issue_id, '_nlwp_email_subject', sanitize_text_field( wp_unslash( (string) ( $_POST['subject'] ?? '' ) ) ) );
+
+		foreach ( array( 'header', 'footer' ) as $part ) {
+			if ( ! empty( $_POST[ $part . '_override' ] ) ) {
+				update_post_meta( $issue_id, '_nlwp_email_' . $part . '_override', '1' );
+				update_post_meta( $issue_id, '_nlwp_email_' . $part, wp_slash( wp_kses_post( wp_unslash( (string) ( $_POST[ $part ] ?? '' ) ) ) ) );
+			} else {
+				delete_post_meta( $issue_id, '_nlwp_email_' . $part . '_override' );
+				delete_post_meta( $issue_id, '_nlwp_email_' . $part );
+			}
+		}
 
 		$action = sanitize_key( wp_unslash( (string) ( $_POST['nlwp_email_action'] ?? 'preview' ) ) );
 

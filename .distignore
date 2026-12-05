@@ -22,6 +22,7 @@ package-lock.json
 yarn.lock
 phpunit.xml
 phpunit.xml.dist
+.phpunit.result.cache
 phpcs.xml
 phpcs.xml.dist
 *.zip

@@ -22,6 +22,7 @@ class Settings_Page {
 	public static function init(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_post_nlwp_save_categories', array( __CLASS__, 'save_categories' ) );
+		add_action( 'admin_post_nlwp_delete_category', array( __CLASS__, 'delete_category' ) );
 	}
 
 	/**
@@ -106,6 +107,8 @@ class Settings_Page {
 		if ( isset( $_GET['settings-updated'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Settings saved.', 'newsletter-wp-plugin' ) . '</p></div>';
 		}
+
+		self::category_delete_notice();
 
 		echo '<nav class="nav-tab-wrapper nlwp-tabs">';
 		foreach ( $tabs as $key => $label ) {
@@ -192,6 +195,17 @@ class Settings_Page {
 			''
 		);
 
+		self::select_row(
+			'editor_mode',
+			__( 'Description editor', 'newsletter-wp-plugin' ),
+			$settings['editor_mode'],
+			array(
+				'plain' => __( 'Plain HTML', 'newsletter-wp-plugin' ),
+				'rich'  => __( 'Visual editor', 'newsletter-wp-plugin' ),
+			),
+			__( 'Editor for event descriptions and issue introductions. The visual editor saves paragraphs; repeated line breaks become paragraph breaks.', 'newsletter-wp-plugin' )
+		);
+
 		self::checkbox_row( 'show_intro', __( 'Show the issue introduction', 'newsletter-wp-plugin' ), ! empty( $settings['show_intro'] ) );
 		self::checkbox_row( 'show_issue_date', __( 'Show the issue date', 'newsletter-wp-plugin' ), ! empty( $settings['show_issue_date'] ) );
 
@@ -222,7 +236,7 @@ class Settings_Page {
 		echo '</tbody></table>';
 
 		echo '<h2>' . esc_html__( 'Interface strings', 'newsletter-wp-plugin' ) . '</h2>';
-		echo '<p class="description">' . esc_html__( 'Leave a field empty to use the default language value or the built-in text.', 'newsletter-wp-plugin' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Leave a field empty to use the next language in the order, or the built-in text.', 'newsletter-wp-plugin' ) . '</p>';
 		echo '<table class="form-table nlwp-string-table" role="presentation"><thead><tr><th>' . esc_html__( 'String', 'newsletter-wp-plugin' ) . '</th>';
 		foreach ( $settings['languages'] as $language ) {
 			echo '<th><span title="' . esc_attr( $language['label'] ) . '">' . esc_html( $language['short'] ) . '</span></th>';
@@ -264,9 +278,10 @@ class Settings_Page {
 	 */
 	private static function panel_languages( array $settings ): void {
 		echo '<h2>' . esc_html__( 'Languages', 'newsletter-wp-plugin' ) . '</h2>';
-		echo '<p class="description">' . esc_html__( 'The default language uses the regular post title and content. Other languages are stored as translations. Clear the code, name and locale fields in a row to remove that language.', 'newsletter-wp-plugin' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Drag to set the language order. The top enabled language is used when no language is requested, and missing text falls back down the list. Clear the code, name and locale fields in a row to remove that language.', 'newsletter-wp-plugin' ) . '</p>';
 
 		echo '<table class="widefat striped nlwp-language-table" id="nlwp-languages"><thead><tr>';
+		echo '<th class="nlwp-drag-column"><span class="screen-reader-text">' . esc_html__( 'Order', 'newsletter-wp-plugin' ) . '</span></th>';
 		echo '<th>' . esc_html__( 'Code', 'newsletter-wp-plugin' ) . '</th>';
 		echo '<th>' . esc_html__( 'Name', 'newsletter-wp-plugin' ) . '</th>';
 		echo '<th>' . esc_html__( 'Short label', 'newsletter-wp-plugin' ) . '</th>';
@@ -277,8 +292,14 @@ class Settings_Page {
 		echo '</tr></thead><tbody>';
 
 		foreach ( $settings['languages'] as $index => $language ) {
-			$base = Settings::OPTION . '[languages][' . (int) $index . ']';
-			echo '<tr>';
+			$base       = Settings::OPTION . '[languages][' . (int) $index . ']';
+			$drag_label = sprintf(
+				/* translators: %s: language name. */
+				__( 'Reorder %s. Drag, or use the up and down arrow keys.', 'newsletter-wp-plugin' ),
+				(string) $language['label']
+			);
+			echo '<tr class="nlwp-language-row">';
+			echo '<td class="nlwp-drag-column"><span class="nlwp-drag-handle dashicons dashicons-menu" role="button" tabindex="0" aria-keyshortcuts="ArrowUp ArrowDown" aria-label="' . esc_attr( $drag_label ) . '" title="' . esc_attr__( 'Drag to reorder', 'newsletter-wp-plugin' ) . '"></span></td>';
 			echo '<td><input type="text" class="small-text" name="' . esc_attr( $base . '[code]' ) . '" value="' . esc_attr( $language['code'] ) . '" required></td>';
 			echo '<td><input type="text" class="regular-text" name="' . esc_attr( $base . '[label]' ) . '" value="' . esc_attr( $language['label'] ) . '"></td>';
 			echo '<td><input type="text" class="small-text" name="' . esc_attr( $base . '[short]' ) . '" value="' . esc_attr( $language['short'] ) . '"></td>';
@@ -291,6 +312,7 @@ class Settings_Page {
 
 		$next = count( $settings['languages'] );
 		echo '<tr class="nlwp-language-new">';
+		echo '<td class="nlwp-drag-column"></td>';
 		echo '<td><input type="text" class="small-text" name="' . esc_attr( Settings::OPTION . '[languages][' . $next . '][code]' ) . '" placeholder="fi"></td>';
 		echo '<td><input type="text" class="regular-text" name="' . esc_attr( Settings::OPTION . '[languages][' . $next . '][label]' ) . '" placeholder="' . esc_attr__( 'Language name', 'newsletter-wp-plugin' ) . '"></td>';
 		echo '<td><input type="text" class="small-text" name="' . esc_attr( Settings::OPTION . '[languages][' . $next . '][short]' ) . '" placeholder="FI"></td>';
@@ -302,13 +324,6 @@ class Settings_Page {
 		echo '</tbody></table>';
 
 		echo '<table class="form-table" role="presentation" style="margin-top:1.5rem"><tbody>';
-
-		$default_options = array();
-		foreach ( $settings['languages'] as $language ) {
-			$default_options[ $language['code'] ] = $language['label'];
-		}
-
-		self::select_row( 'default_language', __( 'Default language', 'newsletter-wp-plugin' ), $settings['default_language'], $default_options, __( 'The default language is always enabled.', 'newsletter-wp-plugin' ) );
 
 		self::select_row(
 			'display_mode',
@@ -352,8 +367,6 @@ class Settings_Page {
 		echo '<h2>' . esc_html__( 'Back-to-back formatting', 'newsletter-wp-plugin' ) . '</h2>';
 		echo '<table class="form-table" role="presentation"><tbody>';
 
-		self::checkbox_row( 'stacked[show_labels]', __( 'Show language labels', 'newsletter-wp-plugin' ), ! empty( $settings['stacked']['show_labels'] ) );
-		self::select_row( 'stacked[label_format]', __( 'Language label format', 'newsletter-wp-plugin' ), $settings['stacked']['label_format'], array( 'short' => __( 'Short code (EN)', 'newsletter-wp-plugin' ), 'name' => __( 'Language name', 'newsletter-wp-plugin' ), 'code' => __( 'Code (en)', 'newsletter-wp-plugin' ) ), '' );
 		self::select_row( 'stacked[title_layout]', __( 'Title layout', 'newsletter-wp-plugin' ), $settings['stacked']['title_layout'], array( 'inline' => __( 'Inline', 'newsletter-wp-plugin' ), 'block' => __( 'Own line per language', 'newsletter-wp-plugin' ) ), '' );
 		self::text_row( 'stacked[separator]', __( 'Title separator', 'newsletter-wp-plugin' ), (string) $settings['stacked']['separator'], 'text', '' );
 
@@ -372,37 +385,65 @@ class Settings_Page {
 	 * @return void
 	 */
 	private static function panel_layout( array $settings ): void {
-		echo '<h2>' . esc_html__( 'Structure', 'newsletter-wp-plugin' ) . '</h2>';
-		echo '<table class="form-table" role="presentation"><tbody>';
+		echo '<table class="form-table nlwp-compact-table" role="presentation"><tbody>';
 
-		self::checkbox_row( 'show_numbers', __( 'Number events', 'newsletter-wp-plugin' ), ! empty( $settings['show_numbers'] ) );
-		self::select_row( 'numbering', __( 'Numbering', 'newsletter-wp-plugin' ), $settings['numbering'], array( 'continuous' => __( 'Continuous across categories', 'newsletter-wp-plugin' ), 'per_category' => __( 'Restart for each category', 'newsletter-wp-plugin' ) ), '' );
-		self::checkbox_row( 'show_categories', __( 'Show category headings', 'newsletter-wp-plugin' ), ! empty( $settings['show_categories'] ) );
-		self::checkbox_row( 'show_empty_categories', __( 'Show empty categories', 'newsletter-wp-plugin' ), ! empty( $settings['show_empty_categories'] ) );
-		self::select_row( 'category_heading_tag', __( 'Category heading tag', 'newsletter-wp-plugin' ), $settings['category_heading_tag'], self::heading_tags(), '' );
+		self::control_group_row(
+			__( 'Style', 'newsletter-wp-plugin' ),
+			array(
+				array( 'select', 'layout_style', '', $settings['layout_style'], array( 'classic' => __( 'Classic (flat list)', 'newsletter-wp-plugin' ), 'cards' => __( 'Cards', 'newsletter-wp-plugin' ) ) ),
+			)
+		);
 
-		echo '</tbody></table>';
+		self::control_group_row(
+			__( 'Numbering', 'newsletter-wp-plugin' ),
+			array(
+				array( 'checkbox', 'show_numbers', __( 'Number events', 'newsletter-wp-plugin' ), ! empty( $settings['show_numbers'] ) ),
+				array( 'select', 'numbering', '', $settings['numbering'], array( 'continuous' => __( 'Continuous across categories', 'newsletter-wp-plugin' ), 'per_category' => __( 'Restart for each category', 'newsletter-wp-plugin' ) ) ),
+			)
+		);
 
-		echo '<h2>' . esc_html__( 'Events', 'newsletter-wp-plugin' ) . '</h2>';
-		echo '<table class="form-table" role="presentation"><tbody>';
+		self::control_group_row(
+			__( 'Categories', 'newsletter-wp-plugin' ),
+			array(
+				array( 'checkbox', 'show_categories', __( 'Show headings', 'newsletter-wp-plugin' ), ! empty( $settings['show_categories'] ) ),
+				array( 'checkbox', 'show_empty_categories', __( 'Show empty categories', 'newsletter-wp-plugin' ), ! empty( $settings['show_empty_categories'] ) ),
+				array( 'select', 'category_heading_tag', __( 'Heading tag', 'newsletter-wp-plugin' ), $settings['category_heading_tag'], self::heading_tags() ),
+			)
+		);
 
-		self::checkbox_row( 'accordion', __( 'Collapse events into an accordion', 'newsletter-wp-plugin' ), ! empty( $settings['accordion'] ) );
-		self::checkbox_row( 'open_first', __( 'Open the first event', 'newsletter-wp-plugin' ), ! empty( $settings['open_first'] ) );
-		self::checkbox_row( 'open_all', __( 'Open all events', 'newsletter-wp-plugin' ), ! empty( $settings['open_all'] ) );
-		self::checkbox_row( 'exclusive_accordion', __( 'Allow only one open event at a time', 'newsletter-wp-plugin' ), ! empty( $settings['exclusive_accordion'] ) );
+		self::control_group_row(
+			__( 'Accordion', 'newsletter-wp-plugin' ),
+			array(
+				array( 'checkbox', 'accordion', __( 'Collapse events', 'newsletter-wp-plugin' ), ! empty( $settings['accordion'] ) ),
+				array( 'checkbox', 'open_first', __( 'Open the first event', 'newsletter-wp-plugin' ), ! empty( $settings['open_first'] ) ),
+				array( 'checkbox', 'open_all', __( 'Open all events', 'newsletter-wp-plugin' ), ! empty( $settings['open_all'] ) ),
+				array( 'checkbox', 'exclusive_accordion', __( 'Only one open at a time', 'newsletter-wp-plugin' ), ! empty( $settings['exclusive_accordion'] ) ),
+			)
+		);
 
-		self::checkbox_row( 'show_dates', __( 'Show event dates', 'newsletter-wp-plugin' ), ! empty( $settings['show_dates'] ) );
-		self::checkbox_row( 'show_end_dates', __( 'Show event end dates', 'newsletter-wp-plugin' ), ! empty( $settings['show_end_dates'] ) );
+		self::control_group_row(
+			__( 'Dates', 'newsletter-wp-plugin' ),
+			array(
+				array( 'checkbox', 'show_dates', __( 'Show event dates', 'newsletter-wp-plugin' ), ! empty( $settings['show_dates'] ) ),
+				array( 'checkbox', 'show_end_dates', __( 'Show end dates', 'newsletter-wp-plugin' ), ! empty( $settings['show_end_dates'] ) ),
+			)
+		);
 
-		echo '</tbody></table>';
+		self::control_group_row(
+			__( 'Attachments', 'newsletter-wp-plugin' ),
+			array(
+				array( 'checkbox', 'show_attachments', __( 'Show attachments', 'newsletter-wp-plugin' ), ! empty( $settings['show_attachments'] ) ),
+				array( 'checkbox', 'attachment_new_tab', __( 'Open in a new tab', 'newsletter-wp-plugin' ), ! empty( $settings['attachment_new_tab'] ) ),
+				array( 'select', 'attachment_style', __( 'Style', 'newsletter-wp-plugin' ), $settings['attachment_style'], array( 'link' => __( 'Text link', 'newsletter-wp-plugin' ), 'button' => __( 'Button', 'newsletter-wp-plugin' ) ) ),
+			)
+		);
 
-		echo '<h2>' . esc_html__( 'Attachments and links', 'newsletter-wp-plugin' ) . '</h2>';
-		echo '<table class="form-table" role="presentation"><tbody>';
-
-		self::checkbox_row( 'show_attachments', __( 'Show event attachments', 'newsletter-wp-plugin' ), ! empty( $settings['show_attachments'] ) );
-		self::select_row( 'attachment_style', __( 'Attachment style', 'newsletter-wp-plugin' ), $settings['attachment_style'], array( 'link' => __( 'Text link', 'newsletter-wp-plugin' ), 'button' => __( 'Button', 'newsletter-wp-plugin' ) ), '' );
-		self::checkbox_row( 'attachment_new_tab', __( 'Open attachments in a new tab', 'newsletter-wp-plugin' ), ! empty( $settings['attachment_new_tab'] ) );
-		self::checkbox_row( 'autolink', __( 'Automatically link URLs in descriptions', 'newsletter-wp-plugin' ), ! empty( $settings['autolink'] ) );
+		self::control_group_row(
+			__( 'Links', 'newsletter-wp-plugin' ),
+			array(
+				array( 'checkbox', 'autolink', __( 'Automatically link URLs in descriptions', 'newsletter-wp-plugin' ), ! empty( $settings['autolink'] ) ),
+			)
+		);
 
 		echo '</tbody></table>';
 	}
@@ -489,120 +530,84 @@ class Settings_Page {
 	private static function panel_email( array $settings ): void {
 		$email      = $settings['email'];
 		$formatting = Email_Renderer::settings_formatting( $settings );
-		$languages  = $settings['languages'];
 
-		echo '<h2>' . esc_html__( 'Email delivery', 'newsletter-wp-plugin' ) . '</h2>';
 		echo '<div class="notice notice-info inline nlwp-smtp-notice"><p>' . esc_html__( 'Email is sent with the WordPress wp_mail() function. Install and configure an SMTP or email delivery plugin for reliable sending. Newsletter Publisher does not configure mail transport.', 'newsletter-wp-plugin' ) . '</p></div>';
 
-		echo '<table class="form-table" role="presentation"><tbody>';
+		echo '<h2>' . esc_html__( 'Delivery', 'newsletter-wp-plugin' ) . '</h2>';
+		echo '<table class="form-table nlwp-compact-table" role="presentation"><tbody>';
 
-		self::text_row( 'email[from_name]', __( 'From name', 'newsletter-wp-plugin' ), (string) $email['from_name'], 'text', __( 'Leave empty to use the WordPress default.', 'newsletter-wp-plugin' ) );
-		self::text_row( 'email[from_email]', __( 'From email', 'newsletter-wp-plugin' ), (string) $email['from_email'], 'email', __( 'Use an address allowed by your mail provider.', 'newsletter-wp-plugin' ) );
-		self::text_row( 'email[reply_to]', __( 'Reply-To email', 'newsletter-wp-plugin' ), (string) $email['reply_to'], 'email', '' );
-
-		self::select_row(
-			'email[format]',
-			__( 'Sending format', 'newsletter-wp-plugin' ),
-			(string) $email['format'],
+		self::control_group_row(
+			__( 'Sender', 'newsletter-wp-plugin' ),
 			array(
-				'plain' => __( 'Plain text', 'newsletter-wp-plugin' ),
-				'html'  => __( 'Minimal HTML', 'newsletter-wp-plugin' ),
+				array( 'text', 'email[from_name]', __( 'Name', 'newsletter-wp-plugin' ), (string) $email['from_name'], __( 'WordPress default', 'newsletter-wp-plugin' ) ),
+				array( 'text', 'email[from_email]', __( 'Email', 'newsletter-wp-plugin' ), (string) $email['from_email'], '', 'email' ),
+				array( 'text', 'email[reply_to]', __( 'Reply-To', 'newsletter-wp-plugin' ), (string) $email['reply_to'], '', 'email' ),
 			),
-			__( 'Both plain text and minimal HTML are always generated for preview and export.', 'newsletter-wp-plugin' )
+			__( 'Use a sender address your mail provider allows.', 'newsletter-wp-plugin' )
+		);
+
+		self::control_group_row(
+			__( 'Format', 'newsletter-wp-plugin' ),
+			array(
+				array( 'select', 'email[format]', '', (string) $email['format'], array( 'plain' => __( 'Plain text', 'newsletter-wp-plugin' ), 'html' => __( 'Minimal HTML', 'newsletter-wp-plugin' ) ) ),
+			)
 		);
 
 		echo '</tbody></table>';
 
-		echo '<h2>' . esc_html__( 'Default email composition', 'newsletter-wp-plugin' ) . '</h2>';
-		echo '<p class="description">' . esc_html__( 'These defaults prefill each issue compose screen. Change them per issue on the Email screen.', 'newsletter-wp-plugin' ) . '</p>';
-		echo '<table class="form-table" role="presentation"><tbody>';
+		echo '<h2>' . esc_html__( 'Default composition', 'newsletter-wp-plugin' ) . '</h2>';
+		echo '<p class="description">' . esc_html__( 'These defaults prefill each issue. They can be changed per issue on the Email screen.', 'newsletter-wp-plugin' ) . '</p>';
+		echo '<table class="form-table nlwp-compact-table" role="presentation"><tbody>';
 
-		echo '<tr><th scope="row">' . esc_html__( 'Languages in the email', 'newsletter-wp-plugin' ) . '</th><td>';
-		echo '<fieldset class="nlwp-email-languages">';
-		foreach ( $languages as $language ) {
-			$code = (string) $language['code'];
-			echo '<label class="nlwp-email-language"><input type="checkbox" name="' . esc_attr( self::field_name( 'email[formatting][languages][]' ) ) . '" value="' . esc_attr( $code ) . '"' . checked( in_array( $code, $formatting['languages'], true ), true, false ) . '> ';
-			echo '<span>' . esc_html( $language['label'] ) . ' <code>' . esc_html( $code ) . '</code></span></label>';
-		}
-		echo '</fieldset>';
-		echo '<p class="description">' . esc_html__( 'Selected languages are combined into one email. If none are selected, the primary language is used.', 'newsletter-wp-plugin' ) . '</p>';
-		echo '</td></tr>';
+		Admin_Fields::language_order_row( __( 'Languages', 'newsletter-wp-plugin' ), self::field_name( 'email[formatting][languages]' ), $settings['languages'], $formatting['languages'] );
+		self::composition_rows( $formatting, static function ( string $name ): string {
+			return self::field_name( 'email[formatting][' . $name . ']' );
+		} );
 
-		$primary_options = array();
-		foreach ( $languages as $language ) {
-			$primary_options[ (string) $language['code'] ] = $language['label'];
-		}
-		self::select_row( 'email[formatting][primary_language]', __( 'Primary language', 'newsletter-wp-plugin' ), (string) $formatting['primary_language'], $primary_options, __( 'The subject, header, footer and interface labels use the primary language.', 'newsletter-wp-plugin' ) );
+		echo '</tbody></table>';
 
-		self::select_row(
-			'email[formatting][title_layout]',
-			__( 'Title layout', 'newsletter-wp-plugin' ),
-			(string) $formatting['title_layout'],
+		echo '<h2>' . esc_html__( 'Branding', 'newsletter-wp-plugin' ) . '</h2>';
+		echo '<p class="description">' . esc_html__( 'Permanent content added to every email, such as a logo or contact details. HTML is allowed; plain-text emails get a text version. Use the issue introduction for issue-specific text.', 'newsletter-wp-plugin' ) . '</p>';
+		echo '<table class="form-table nlwp-compact-table" role="presentation"><tbody>';
+		Admin_Fields::textarea_row( __( 'Header', 'newsletter-wp-plugin' ), self::field_name( 'email[header]' ), (string) $email['header'] );
+		Admin_Fields::textarea_row( __( 'Footer', 'newsletter-wp-plugin' ), self::field_name( 'email[footer]' ), (string) $email['footer'] );
+		echo '</tbody></table>';
+
+		echo '<p><a class="button" href="' . esc_url( Admin_Email::url() ) . '">' . esc_html__( 'Compose and send an issue', 'newsletter-wp-plugin' ) . '</a></p>';
+	}
+
+	/**
+	 * Shared composition rows (event list, titles, descriptions).
+	 *
+	 * @param array    $formatting Formatting values.
+	 * @param callable $name       Maps a formatting key to a full field name.
+	 * @return void
+	 */
+	public static function composition_rows( array $formatting, callable $name ): void {
+		Admin_Fields::group_row(
+			__( 'Event list', 'newsletter-wp-plugin' ),
 			array(
-				'inline' => __( 'Inline', 'newsletter-wp-plugin' ),
-				'block'  => __( 'Own line per language', 'newsletter-wp-plugin' ),
+				array( 'checkbox', $name( 'show_toc' ), __( 'Show a numbered list of events at the top', 'newsletter-wp-plugin' ), ! empty( $formatting['show_toc'] ), true ),
+			)
+		);
+
+		Admin_Fields::group_row(
+			__( 'Titles', 'newsletter-wp-plugin' ),
+			array(
+				array( 'select', $name( 'title_layout' ), __( 'Layout', 'newsletter-wp-plugin' ), (string) $formatting['title_layout'], array( 'inline' => __( 'Inline', 'newsletter-wp-plugin' ), 'block' => __( 'Own line per language', 'newsletter-wp-plugin' ) ) ),
+				array( 'text', $name( 'title_separator' ), __( 'Separator', 'newsletter-wp-plugin' ), (string) $formatting['title_separator'] ),
 			),
 			__( 'Applies to the issue title, category labels and event titles.', 'newsletter-wp-plugin' )
 		);
 
-		self::text_row( 'email[formatting][title_separator]', __( 'Title separator', 'newsletter-wp-plugin' ), (string) $formatting['title_separator'], 'text', '' );
-		self::checkbox_row( 'email[formatting][title_labels]', __( 'Prefix titles with a language label', 'newsletter-wp-plugin' ), ! empty( $formatting['title_labels'] ) );
-
-		self::select_row(
-			'email[formatting][label_format]',
-			__( 'Language label format', 'newsletter-wp-plugin' ),
-			(string) $formatting['label_format'],
+		Admin_Fields::group_row(
+			__( 'Descriptions', 'newsletter-wp-plugin' ),
 			array(
-				'short' => __( 'Short code (EN)', 'newsletter-wp-plugin' ),
-				'name'  => __( 'Language name', 'newsletter-wp-plugin' ),
-				'code'  => __( 'Code (en)', 'newsletter-wp-plugin' ),
-			),
-			''
-		);
-
-		self::select_row(
-			'email[formatting][description_separator]',
-			__( 'Description separator', 'newsletter-wp-plugin' ),
-			(string) $formatting['description_separator'],
-			array(
-				'none'   => __( 'Blank line', 'newsletter-wp-plugin' ),
-				'line'   => __( 'Horizontal line', 'newsletter-wp-plugin' ),
-				'custom' => __( 'Custom separator', 'newsletter-wp-plugin' ),
+				array( 'select', $name( 'description_separator' ), __( 'Separator', 'newsletter-wp-plugin' ), (string) $formatting['description_separator'], array( 'none' => __( 'Blank line', 'newsletter-wp-plugin' ), 'line' => __( 'Horizontal line', 'newsletter-wp-plugin' ), 'custom' => __( 'Custom', 'newsletter-wp-plugin' ) ) ),
+				array( 'text', $name( 'description_custom_separator' ), __( 'Custom', 'newsletter-wp-plugin' ), (string) $formatting['description_custom_separator'] ),
 			),
 			__( 'Applies to the issue introduction and event descriptions.', 'newsletter-wp-plugin' )
 		);
-
-		self::text_row( 'email[formatting][description_custom_separator]', __( 'Custom description separator', 'newsletter-wp-plugin' ), (string) $formatting['description_custom_separator'], 'text', '' );
-		self::checkbox_row( 'email[formatting][description_labels]', __( 'Prefix descriptions with a language label', 'newsletter-wp-plugin' ), ! empty( $formatting['description_labels'] ) );
-
-		echo '</tbody></table>';
-
-		echo '<h2>' . esc_html__( 'Email header and footer', 'newsletter-wp-plugin' ) . '</h2>';
-		echo '<p class="description">' . esc_html__( 'Optional text added before and after the newsletter content. The header and footer use the primary email language.', 'newsletter-wp-plugin' ) . '</p>';
-		echo '<table class="form-table nlwp-string-table" role="presentation"><thead><tr><th>' . esc_html__( 'String', 'newsletter-wp-plugin' ) . '</th>';
-		foreach ( $languages as $language ) {
-			echo '<th><span title="' . esc_attr( $language['label'] ) . '">' . esc_html( $language['short'] ) . '</span></th>';
-		}
-		echo '</tr></thead><tbody>';
-
-		$strings = array(
-			'email_header' => __( 'Email header', 'newsletter-wp-plugin' ),
-			'email_footer' => __( 'Email footer', 'newsletter-wp-plugin' ),
-		);
-
-		foreach ( $strings as $key => $label ) {
-			echo '<tr><th scope="row">' . esc_html( $label ) . '<div class="nlwp-string-key"><code>' . esc_html( $key ) . '</code></div></th>';
-			foreach ( $languages as $language ) {
-				$code  = $language['code'];
-				$value = isset( $settings['strings'][ $key ][ $code ] ) ? (string) $settings['strings'][ $key ][ $code ] : '';
-				echo '<td><textarea rows="3" class="large-text" name="' . esc_attr( Settings::OPTION . '[strings][' . $key . '][' . $code . ']' ) . '">' . esc_textarea( $value ) . '</textarea></td>';
-			}
-			echo '</tr>';
-		}
-
-		echo '</tbody></table>';
-
-		echo '<p><a class="button" href="' . esc_url( Admin_Email::url() ) . '">' . esc_html__( 'Compose and send an issue', 'newsletter-wp-plugin' ) . '</a></p>';
 	}
 
 	/**
@@ -653,16 +658,15 @@ class Settings_Page {
 
 		echo '<table class="widefat striped nlwp-category-table"><thead><tr>';
 		echo '<th class="nlwp-drag-column"><span class="screen-reader-text">' . esc_html__( 'Reorder', 'newsletter-wp-plugin' ) . '</span></th>';
-		echo '<th>' . esc_html__( 'Category', 'newsletter-wp-plugin' ) . '</th>';
+		echo '<th>' . esc_html__( 'Admin name', 'newsletter-wp-plugin' ) . '</th>';
 		echo '<th>' . esc_html__( 'Slug', 'newsletter-wp-plugin' ) . '</th>';
 		echo '<th>' . esc_html__( 'Order', 'newsletter-wp-plugin' ) . '</th>';
 		echo '<th>' . esc_html__( 'Visible', 'newsletter-wp-plugin' ) . '</th>';
+		echo '<th>' . esc_html__( 'Events', 'newsletter-wp-plugin' ) . '</th>';
 		foreach ( $settings['languages'] as $language ) {
-			if ( $language['code'] === $settings['default_language'] ) {
-				continue;
-			}
 			echo '<th><span title="' . esc_attr( $language['label'] ) . '">' . esc_html( $language['short'] ) . '</span></th>';
 		}
+		echo '<th><span class="screen-reader-text">' . esc_html__( 'Actions', 'newsletter-wp-plugin' ) . '</span></th>';
 		echo '</tr></thead><tbody>';
 
 		foreach ( $terms as $term ) {
@@ -671,6 +675,7 @@ class Settings_Page {
 			$enabled = '' === $enabled ? true : (bool) $enabled;
 			$labels  = get_term_meta( $term->term_id, '_nlwp_label_translations', true );
 			$labels  = is_array( $labels ) ? $labels : array();
+			$count   = count( self::category_event_ids( (int) $term->term_id ) );
 
 			$drag_label = sprintf(
 				/* translators: %s: category name. */
@@ -684,15 +689,14 @@ class Settings_Page {
 			echo '<td><code>' . esc_html( $term->slug ) . '</code></td>';
 			echo '<td><input type="number" class="small-text nlwp-order-input" min="0" step="1" name="nlwp_order[' . (int) $term->term_id . ']" value="' . esc_attr( (string) $order ) . '"></td>';
 			echo '<td><input type="checkbox" name="nlwp_enabled[' . (int) $term->term_id . ']" value="1"' . checked( $enabled, true, false ) . '></td>';
+			echo '<td class="nlwp-category-count">' . esc_html( number_format_i18n( $count ) ) . '</td>';
 
 			foreach ( $settings['languages'] as $language ) {
-				if ( $language['code'] === $settings['default_language'] ) {
-					continue;
-				}
 				$code  = $language['code'];
 				$value = isset( $labels[ $code ] ) ? (string) $labels[ $code ] : '';
-				echo '<td><input type="text" class="regular-text" name="nlwp_labels[' . (int) $term->term_id . '][' . esc_attr( $code ) . ']" value="' . esc_attr( $value ) . '"></td>';
+				echo '<td><input type="text" class="regular-text" placeholder="' . esc_attr( $term->name ) . '" name="nlwp_labels[' . (int) $term->term_id . '][' . esc_attr( $code ) . ']" value="' . esc_attr( $value ) . '"></td>';
 			}
+			echo '<td><button type="button" class="button-link button-link-delete nlwp-category-delete" data-term-id="' . (int) $term->term_id . '" data-name="' . esc_attr( $term->name ) . '" data-count="' . (int) $count . '">' . esc_html__( 'Delete', 'newsletter-wp-plugin' ) . '</button></td>';
 			echo '</tr>';
 		}
 
@@ -700,8 +704,166 @@ class Settings_Page {
 		submit_button( __( 'Save categories', 'newsletter-wp-plugin' ) );
 		echo '</form>';
 
-		echo '<p class="description">' . esc_html__( 'Category names in the default language come from the category term itself.', 'newsletter-wp-plugin' ) . '</p>';
+		self::render_delete_dialog( $terms );
+
+		echo '<p class="description">' . esc_html__( 'Labels are shown per language. An empty label falls back to the next language in the order, then to the admin name.', 'newsletter-wp-plugin' ) . '</p>';
 		echo '<p><a class="button" href="' . esc_url( admin_url( 'edit-tags.php?taxonomy=' . Taxonomy::TAXONOMY . '&post_type=' . Post_Types::EVENT ) ) . '">' . esc_html__( 'Add or rename categories', 'newsletter-wp-plugin' ) . '</a></p>';
+	}
+
+	/**
+	 * Event IDs in a category, in any status except auto-draft.
+	 *
+	 * @param int $term_id Term ID.
+	 * @return int[]
+	 */
+	public static function category_event_ids( int $term_id ): array {
+		$statuses = array_values( array_diff( array_keys( get_post_stati() ), array( 'auto-draft', 'inherit' ) ) );
+
+		return array_map(
+			'intval',
+			get_posts(
+				array(
+					'post_type'        => Post_Types::EVENT,
+					'post_status'      => $statuses,
+					'posts_per_page'   => -1,
+					'fields'           => 'ids',
+					'no_found_rows'    => true,
+					'suppress_filters' => true,
+					'tax_query'        => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+						array(
+							'taxonomy'         => Taxonomy::TAXONOMY,
+							'field'            => 'term_id',
+							'terms'            => $term_id,
+							'include_children' => false,
+						),
+					),
+				)
+			)
+		);
+	}
+
+	/**
+	 * Delete confirmation dialog for the categories tab.
+	 *
+	 * @param \WP_Term[] $terms Categories.
+	 * @return void
+	 */
+	private static function render_delete_dialog( array $terms ): void {
+		/* translators: %s: category name. */
+		$msg_empty = __( 'Delete the category “%s”?', 'newsletter-wp-plugin' );
+		/* translators: 1: category name, 2: number of events. */
+		$msg_one = __( '“%1$s” has %2$s event. Move it to:', 'newsletter-wp-plugin' );
+		/* translators: 1: category name, 2: number of events. */
+		$msg_many = __( '“%1$s” has %2$s events. Move them to:', 'newsletter-wp-plugin' );
+
+		echo '<dialog id="nlwp-category-delete-dialog" class="nlwp-dialog" data-msg-empty="' . esc_attr( $msg_empty ) . '" data-msg-one="' . esc_attr( $msg_one ) . '" data-msg-many="' . esc_attr( $msg_many ) . '">';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="nlwp_delete_category">';
+		wp_nonce_field( 'nlwp_delete_category' );
+		echo '<input type="hidden" name="term_id" value="">';
+		echo '<h2>' . esc_html__( 'Delete category', 'newsletter-wp-plugin' ) . '</h2>';
+		echo '<p class="nlwp-dialog-message"></p>';
+		echo '<p class="nlwp-dialog-target"><label class="screen-reader-text" for="nlwp-delete-target">' . esc_html__( 'Move events to', 'newsletter-wp-plugin' ) . '</label>';
+		echo '<select id="nlwp-delete-target" name="target">';
+		foreach ( $terms as $term ) {
+			echo '<option value="' . (int) $term->term_id . '">' . esc_html( $term->name ) . '</option>';
+		}
+		echo '<option value="0">' . esc_html__( 'No category (shown under the Other heading)', 'newsletter-wp-plugin' ) . '</option>';
+		echo '</select></p>';
+		echo '<p class="nlwp-dialog-actions">';
+		echo '<button type="button" class="button nlwp-dialog-cancel">' . esc_html__( 'Cancel', 'newsletter-wp-plugin' ) . '</button> ';
+		echo '<button type="submit" class="button button-primary nlwp-button-danger">' . esc_html__( 'Delete category', 'newsletter-wp-plugin' ) . '</button>';
+		echo '</p>';
+		echo '</form>';
+		echo '</dialog>';
+	}
+
+	/**
+	 * Notice after deleting a category.
+	 *
+	 * @return void
+	 */
+	private static function category_delete_notice(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['nlwp_delete_error'] ) ) {
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'The category could not be deleted.', 'newsletter-wp-plugin' ) . '</p></div>';
+			return;
+		}
+		if ( ! isset( $_GET['nlwp_deleted'] ) ) {
+			return;
+		}
+
+		$name   = sanitize_text_field( wp_unslash( (string) $_GET['nlwp_deleted'] ) );
+		$moved  = isset( $_GET['moved'] ) ? absint( $_GET['moved'] ) : 0;
+		$target = isset( $_GET['target'] ) ? absint( $_GET['target'] ) : 0;
+		// phpcs:enable
+
+		/* translators: %s: category name. */
+		$message = sprintf( __( 'Category “%s” deleted.', 'newsletter-wp-plugin' ), $name );
+		if ( $moved ) {
+			$term = $target ? get_term( $target, Taxonomy::TAXONOMY ) : null;
+			if ( $term instanceof \WP_Term ) {
+				/* translators: 1: number of events, 2: category name. */
+				$message .= ' ' . sprintf( _n( '%1$s event moved to “%2$s”.', '%1$s events moved to “%2$s”.', $moved, 'newsletter-wp-plugin' ), number_format_i18n( $moved ), $term->name );
+			} else {
+				/* translators: %s: number of events. */
+				$message .= ' ' . sprintf( _n( '%s event no longer has a category.', '%s events no longer have a category.', $moved, 'newsletter-wp-plugin' ), number_format_i18n( $moved ) );
+			}
+		}
+
+		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $message ) . '</p></div>';
+	}
+
+	/**
+	 * Delete a category, moving its events to another category first.
+	 *
+	 * @return void
+	 */
+	public static function delete_category(): void {
+		if ( ! current_user_can( 'manage_categories' ) ) {
+			wp_die( esc_html__( 'You are not allowed to delete categories.', 'newsletter-wp-plugin' ) );
+		}
+
+		check_admin_referer( 'nlwp_delete_category' );
+
+		$error   = add_query_arg( 'nlwp_delete_error', '1', self::url( 'categories' ) );
+		$term_id = isset( $_POST['term_id'] ) ? absint( $_POST['term_id'] ) : 0;
+		$target  = isset( $_POST['target'] ) ? absint( $_POST['target'] ) : 0;
+		$term    = $term_id ? get_term( $term_id, Taxonomy::TAXONOMY ) : null;
+
+		if ( ! $term instanceof \WP_Term || $target === $term_id ) {
+			wp_safe_redirect( $error );
+			exit;
+		}
+		if ( $target && ! get_term( $target, Taxonomy::TAXONOMY ) instanceof \WP_Term ) {
+			wp_safe_redirect( $error );
+			exit;
+		}
+
+		$event_ids = self::category_event_ids( $term_id );
+		if ( $target ) {
+			foreach ( $event_ids as $event_id ) {
+				wp_set_object_terms( $event_id, $target, Taxonomy::TAXONOMY, true );
+			}
+		}
+
+		$deleted = wp_delete_term( $term_id, Taxonomy::TAXONOMY );
+		if ( true !== $deleted ) {
+			wp_safe_redirect( $error );
+			exit;
+		}
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'nlwp_deleted' => rawurlencode( $term->name ),
+					'moved'        => count( $event_ids ),
+					'target'       => $target,
+				),
+				self::url( 'categories' )
+			)
+		);
+		exit;
 	}
 
 	/**
@@ -735,19 +897,17 @@ class Settings_Page {
 				update_term_meta( $term_id, '_nlwp_order', isset( $orders[ $term_id ] ) ? absint( $orders[ $term_id ] ) : 0 );
 				update_term_meta( $term_id, '_nlwp_enabled', ! empty( $enabled[ $term_id ] ) ? '1' : '0' );
 
-				$term_labels = array();
+				// Keep stored labels for languages that were not in the form.
+				$term_labels = get_term_meta( $term_id, '_nlwp_label_translations', true );
+				$term_labels = is_array( $term_labels ) ? $term_labels : array();
 				$raw_labels  = isset( $labels[ $term_id ] ) && is_array( $labels[ $term_id ] ) ? $labels[ $term_id ] : array();
 				foreach ( $settings['languages'] as $language ) {
 					$code = $language['code'];
-					if ( $code === $settings['default_language'] || ! isset( $raw_labels[ $code ] ) ) {
-						continue;
-					}
-					$value = sanitize_text_field( (string) $raw_labels[ $code ] );
-					if ( '' !== $value ) {
-						$term_labels[ $code ] = $value;
+					if ( isset( $raw_labels[ $code ] ) ) {
+						$term_labels[ $code ] = (string) $raw_labels[ $code ];
 					}
 				}
-				update_term_meta( $term_id, '_nlwp_label_translations', wp_slash( $term_labels ) );
+				update_term_meta( $term_id, '_nlwp_label_translations', wp_slash( Translations::sanitize_term_label_translations( $term_labels ) ) );
 			}
 		}
 
@@ -835,4 +995,23 @@ class Settings_Page {
 		echo '<input type="checkbox" id="nlwp-' . esc_attr( sanitize_html_class( $name ) ) . '" name="' . esc_attr( self::field_name( $name ) ) . '" value="1"' . checked( $checked, true, false ) . '>';
 		echo '</td></tr>';
 	}
+
+	/**
+	 * Render a row of related controls side by side.
+	 *
+	 * Each control is array( 'checkbox', name, label, checked ) or
+	 * array( 'select', name, label, value, options ). An empty select label
+	 * falls back to the row label for screen readers.
+	 *
+	 * @param string $label    Row label.
+	 * @param array  $controls Controls.
+	 * @return void
+	 */
+	private static function control_group_row( string $label, array $controls, string $help = '' ): void {
+		foreach ( $controls as $i => $control ) {
+			$controls[ $i ][1] = self::field_name( (string) $control[1] );
+		}
+		Admin_Fields::group_row( $label, $controls, $help );
+	}
+
 }

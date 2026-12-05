@@ -126,7 +126,7 @@ class Content {
 	 * @param int      $post_id       Post ID.
 	 * @param string   $field         Field key.
 	 * @param string[] $codes         Language codes to include.
-	 * @param string   $fallback_lang Language that may fall back to the default.
+	 * @param string   $fallback_lang Language that may fall back through the language order.
 	 * @param bool     $allow_html    Whether HTML is allowed.
 	 * @param array    $settings      Settings.
 	 * @param bool     $autolink      Whether to link URLs in HTML content.
@@ -142,13 +142,7 @@ class Content {
 				continue;
 			}
 
-			$text      = Translations::get_post_text( $post_id, $field, $code, false );
-			$text_lang = $code;
-
-			if ( '' === trim( wp_strip_all_tags( $text ) ) && $code === $fallback_lang ) {
-				$text_lang = Languages::default_code();
-				$text      = Translations::get_post_text( $post_id, $field, $text_lang, false );
-			}
+			list( $text, $text_lang ) = Translations::get_post_text_lang( $post_id, $field, $code, $code === $fallback_lang );
 
 			if ( '' === trim( wp_strip_all_tags( $text ) ) ) {
 				continue;
@@ -165,7 +159,7 @@ class Content {
 	 *
 	 * @param string   $key           String key.
 	 * @param string[] $codes         Language codes to include.
-	 * @param string   $fallback_lang Language that may fall back to the default or built-in text.
+	 * @param string   $fallback_lang Language that may fall back through the language order or built-in text.
 	 * @param array    $settings      Settings.
 	 * @param bool     $allow_html    Whether HTML is allowed.
 	 * @param bool     $dedupe        Whether to remove duplicate texts.
@@ -186,8 +180,13 @@ class Content {
 			$text_lang = $code;
 
 			if ( '' === trim( wp_strip_all_tags( $text ) ) && $code === $fallback_lang ) {
-				$text_lang = Languages::default_code();
-				$text      = Translations::get_setting_string( $key, $text_lang, false );
+				foreach ( Languages::fallback_chain( $code ) as $candidate ) {
+					$text = Translations::get_setting_string( $key, $candidate, false );
+					if ( '' !== trim( wp_strip_all_tags( $text ) ) ) {
+						$text_lang = $candidate;
+						break;
+					}
+				}
 				if ( '' === trim( wp_strip_all_tags( $text ) ) ) {
 					$text = Translations::builtin_string( $key );
 				}
@@ -243,11 +242,7 @@ class Content {
 				continue;
 			}
 
-			$label = Translations::get_term_label( $term_id, $code, false );
-
-			if ( '' === trim( $label ) && $code === $fallback ) {
-				$label = Translations::get_term_label( $term_id, Languages::default_code(), true );
-			}
+			list( $label, $label_lang ) = Translations::get_term_label_lang( $term_id, $code, $code === $fallback );
 
 			if ( '' === trim( $label ) ) {
 				continue;
@@ -259,13 +254,7 @@ class Content {
 			}
 			$seen[ $dedupe_key ] = true;
 
-			$items[] = array(
-				'code' => $code,
-				'lang' => $code,
-				'dir'  => Languages::dir( $code ),
-				'text' => $label,
-				'html' => esc_html( $label ),
-			);
+			$items[] = self::make_item( $code, $label_lang, $label, false, $settings, false );
 		}
 
 		return $items;
@@ -487,7 +476,11 @@ class Content {
 	 * @return string
 	 */
 	public static function to_plain( string $text ): string {
-		$text = preg_replace( '/<(br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/i', "\n", $text );
+		$text = str_replace( array( "\r\n", "\r" ), "\n", $text );
+		// A <br> is the line break; a source newline right after it is just
+		// formatting and must not add a second break (browsers ignore it too).
+		$text = preg_replace( '/<br\b[^>]*>[ \t]*\n?/i', "\n", $text );
+		$text = preg_replace( '/<(\/p|\/div|\/li|\/h[1-6])\b[^>]*>/i', "\n", (string) $text );
 		$text = wp_strip_all_tags( (string) $text );
 		$text = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		$text = preg_replace( '/[ \t]+/u', ' ', $text );

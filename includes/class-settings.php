@@ -52,7 +52,7 @@ class Settings {
 	public static function defaults(): array {
 		return array(
 			'languages'                  => array(),
-			'default_language'           => 'en',
+			'editor_mode'                => 'plain',
 			'display_mode'               => 'site',
 			'field_modes'                => array(
 				'category_labels'    => 'inherit',
@@ -63,8 +63,6 @@ class Settings {
 				'ui_strings'         => 'inherit',
 			),
 			'stacked'                    => array(
-				'show_labels'           => false,
-				'label_format'          => 'short',
 				'title_layout'          => 'inline',
 				'separator'             => ' / ',
 				'description_separator' => 'none',
@@ -75,8 +73,9 @@ class Settings {
 			'show_intro'                 => true,
 			'show_issue_date'            => false,
 			'default_period_days'        => 28,
-			'date_format'                => 'j.n.Y',
-			'end_date_separator'         => '–',
+			'date_format'                => 'j.n.',
+			'end_date_separator'         => '-',
+			'layout_style'               => 'classic',
 			'show_numbers'               => true,
 			'numbering'                  => 'continuous',
 			'accordion'                  => true,
@@ -118,22 +117,20 @@ class Settings {
 				'from_email' => '',
 				'reply_to'   => '',
 				'format'     => 'plain',
+				'header'     => '',
+				'footer'     => '',
 				'formatting' => array(
 					'languages'                    => array(),
 					'primary_language'             => '',
 					'title_layout'                 => 'inline',
 					'title_separator'              => ' / ',
-					'title_labels'                 => false,
-					'label_format'                 => 'short',
 					'description_separator'        => 'none',
 					'description_custom_separator' => '',
-					'description_labels'           => false,
+					'show_toc'                     => true,
 				),
 			),
 			'strings'                    => array(
 				'attachment_label'    => array(),
-				'email_footer'        => array(),
-				'email_header'        => array(),
 				'empty_text'          => array(),
 				'fixed_title'         => array(),
 				'issue_date_label'    => array(),
@@ -186,16 +183,14 @@ class Settings {
 		$existing = get_option( self::OPTION, null );
 
 		if ( ! is_array( $existing ) || empty( $existing ) ) {
-			$defaults                     = self::defaults();
-			$defaults['languages']        = array( self::fallback_language() );
-			$defaults['default_language'] = $defaults['languages'][0]['code'];
+			$defaults              = self::defaults();
+			$defaults['languages'] = array( self::fallback_language() );
 			update_option( self::OPTION, $defaults );
 			return;
 		}
 
 		if ( empty( $existing['languages'] ) || ! is_array( $existing['languages'] ) ) {
-			$existing['languages']        = array( self::fallback_language() );
-			$existing['default_language'] = $existing['languages'][0]['code'];
+			$existing['languages'] = array( self::fallback_language() );
 			update_option( self::OPTION, $existing );
 		}
 	}
@@ -237,32 +232,29 @@ class Settings {
 			$settings['languages'] = array( self::fallback_language() );
 		}
 
-		$codes   = array_column( $settings['languages'], 'code' );
-		$default = Languages::sanitize_code( (string) ( $settings['default_language'] ?? '' ) );
-
-		if ( ! in_array( $default, $codes, true ) ) {
-			$enabled = array_values(
-				array_filter(
-					$settings['languages'],
-					static function ( $language ) {
-						return ! empty( $language['enabled'] );
-					}
-				)
-			);
-			$default = ! empty( $enabled ) ? $enabled[0]['code'] : $settings['languages'][0]['code'];
-		}
-
-		foreach ( $settings['languages'] as &$language ) {
-			if ( $language['code'] === $default ) {
-				$language['enabled'] = true;
-				break;
-			}
-		}
-		unset( $language );
-
-		$settings['default_language'] = $default;
+		$settings['languages']   = self::ensure_enabled( $settings['languages'] );
+		$settings['editor_mode'] = 'rich' === $settings['editor_mode'] ? 'rich' : 'plain';
+		unset( $settings['default_language'] );
 
 		return apply_filters( 'nlwp_settings', $settings );
+	}
+
+	/**
+	 * Make sure at least one language is enabled: the first in the order.
+	 *
+	 * @param array $languages Normalized language rows.
+	 * @return array
+	 */
+	private static function ensure_enabled( array $languages ): array {
+		foreach ( $languages as $language ) {
+			if ( ! empty( $language['enabled'] ) ) {
+				return $languages;
+			}
+		}
+		if ( isset( $languages[0] ) ) {
+			$languages[0]['enabled'] = true;
+		}
+		return $languages;
 	}
 
 	/**
@@ -336,7 +328,7 @@ class Settings {
 	 * @return string[]
 	 */
 	public static function string_keys(): array {
-		return array( 'attachment_label', 'email_footer', 'email_header', 'empty_text', 'fixed_title', 'issue_date_label', 'uncategorized_label' );
+		return array( 'attachment_label', 'empty_text', 'fixed_title', 'issue_date_label', 'uncategorized_label' );
 	}
 
 	/**
@@ -358,20 +350,7 @@ class Settings {
 				$settings['languages'] = array( self::fallback_language() );
 			}
 
-			$codes   = array_column( $settings['languages'], 'code' );
-			$default = Languages::sanitize_code( (string) ( $input['default_language'] ?? $settings['default_language'] ) );
-			if ( ! in_array( $default, $codes, true ) ) {
-				$default = $settings['languages'][0]['code'];
-			}
-
-			foreach ( $settings['languages'] as &$language ) {
-				if ( $language['code'] === $default ) {
-					$language['enabled'] = true;
-				}
-			}
-			unset( $language );
-
-			$settings['default_language'] = $default;
+			$settings['languages'] = self::ensure_enabled( $settings['languages'] );
 
 			$mode = isset( $input['display_mode'] ) ? sanitize_key( (string) $input['display_mode'] ) : $settings['display_mode'];
 			$settings['display_mode'] = in_array( $mode, array( 'site', 'stacked' ), true ) ? $mode : $defaults['display_mode'];
@@ -385,9 +364,6 @@ class Settings {
 			$settings['field_modes'] = $field_modes;
 
 			$stacked = isset( $input['stacked'] ) && is_array( $input['stacked'] ) ? $input['stacked'] : array();
-			$settings['stacked']['show_labels'] = ! empty( $stacked['show_labels'] );
-			$label_format = isset( $stacked['label_format'] ) ? sanitize_key( (string) $stacked['label_format'] ) : 'short';
-			$settings['stacked']['label_format'] = in_array( $label_format, array( 'short', 'name', 'code' ), true ) ? $label_format : 'short';
 			$title_layout = isset( $stacked['title_layout'] ) ? sanitize_key( (string) $stacked['title_layout'] ) : 'inline';
 			$settings['stacked']['title_layout'] = in_array( $title_layout, array( 'inline', 'block' ), true ) ? $title_layout : 'inline';
 			$settings['stacked']['separator'] = isset( $stacked['separator'] ) ? nlwp_sanitize_separator( $stacked['separator'] ) : $defaults['stacked']['separator'];
@@ -405,6 +381,7 @@ class Settings {
 			$settings['title_tag'] = in_array( $title_tag, array( 'h1', 'h2', 'h3', 'h4', 'h5', 'h6' ), true ) ? $title_tag : 'h2';
 
 			$settings['show_intro']      = ! empty( $input['show_intro'] );
+			$settings['editor_mode']     = isset( $input['editor_mode'] ) && 'rich' === $input['editor_mode'] ? 'rich' : 'plain';
 			$settings['show_issue_date'] = ! empty( $input['show_issue_date'] );
 			$settings['default_period_days'] = isset( $input['default_period_days'] ) ? max( 1, min( 365, absint( $input['default_period_days'] ) ) ) : $settings['default_period_days'];
 			$settings['date_format'] = isset( $input['date_format'] ) && '' !== trim( (string) $input['date_format'] ) ? sanitize_text_field( (string) $input['date_format'] ) : $defaults['date_format'];
@@ -447,34 +424,18 @@ class Settings {
 			$formatting = isset( $email['formatting'] ) && is_array( $email['formatting'] ) ? $email['formatting'] : array();
 			$settings['email']['formatting'] = Email_Renderer::sanitize_formatting( $formatting, $settings );
 
-			$raw_strings = isset( $input['strings'] ) && is_array( $input['strings'] ) ? $input['strings'] : array();
-			$strings     = is_array( $settings['strings'] ) ? $settings['strings'] : array();
-			foreach ( array( 'email_header', 'email_footer' ) as $key ) {
-				if ( ! isset( $raw_strings[ $key ] ) || ! is_array( $raw_strings[ $key ] ) ) {
-					continue;
-				}
-
-				$values  = array();
-				$raw_key = $raw_strings[ $key ];
-				foreach ( $settings['languages'] as $language ) {
-					$code = $language['code'];
-					if ( ! isset( $raw_key[ $code ] ) ) {
-						continue;
-					}
-					$value = sanitize_textarea_field( (string) $raw_key[ $code ] );
-					if ( '' !== trim( $value ) ) {
-						$values[ $code ] = $value;
-					}
-				}
-				$strings[ $key ] = $values;
+			foreach ( array( 'header', 'footer' ) as $key ) {
+				$settings['email'][ $key ] = isset( $email[ $key ] ) ? trim( wp_kses_post( (string) $email[ $key ] ) ) : (string) ( $settings['email'][ $key ] ?? '' );
 			}
-			$settings['strings'] = $strings;
 		}
 
 		if ( '' === $tab || 'layout' === $tab ) {
 			foreach ( array( 'show_numbers', 'accordion', 'open_first', 'open_all', 'exclusive_accordion', 'show_categories', 'show_empty_categories', 'show_dates', 'show_end_dates', 'show_attachments', 'attachment_new_tab', 'autolink' ) as $key ) {
 				$settings[ $key ] = ! empty( $input[ $key ] );
 			}
+
+			$layout_style = isset( $input['layout_style'] ) ? sanitize_key( (string) $input['layout_style'] ) : $settings['layout_style'];
+			$settings['layout_style'] = in_array( $layout_style, array( 'classic', 'cards' ), true ) ? $layout_style : 'classic';
 
 			$numbering = isset( $input['numbering'] ) ? sanitize_key( (string) $input['numbering'] ) : $settings['numbering'];
 			$settings['numbering'] = in_array( $numbering, array( 'continuous', 'per_category' ), true ) ? $numbering : 'continuous';

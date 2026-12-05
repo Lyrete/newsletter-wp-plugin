@@ -6,7 +6,7 @@
  *
  * This is idempotent: existing languages are left alone, missing test
  * languages are added, and the Polylang default is aligned with the
- * newsletter plugin's default language.
+ * newsletter plugin's first enabled language.
  *
  * @package NewsletterPublisher
  */

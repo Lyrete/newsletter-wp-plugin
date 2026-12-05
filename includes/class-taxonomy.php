@@ -107,6 +107,7 @@ class Taxonomy {
 
 			update_term_meta( (int) $result['term_id'], '_nlwp_order', (int) $data['order'] );
 			update_term_meta( (int) $result['term_id'], '_nlwp_enabled', '1' );
+			update_term_meta( (int) $result['term_id'], '_nlwp_label_translations', wp_slash( array( Languages::default_code() => $data['name'] ) ) );
 		}
 	}
 }

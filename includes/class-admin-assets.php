@@ -48,14 +48,14 @@ class Admin_Assets {
 			'nlwp-admin',
 			NLWP_URL . 'assets/css/admin.css',
 			array(),
-			NLWP_VERSION
+			nlwp_asset_version( 'assets/css/admin.css' )
 		);
 
 		wp_enqueue_script(
 			'nlwp-admin',
 			NLWP_URL . 'assets/js/admin.js',
 			array( 'jquery', 'jquery-ui-sortable' ),
-			NLWP_VERSION,
+			nlwp_asset_version( 'assets/js/admin.js' ),
 			true
 		);
 

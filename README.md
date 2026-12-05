@@ -15,12 +15,12 @@ A WordPress plugin for publishing multilingual newsletter issues on the website 
 
 ## Local WordPress test server
 
-The repository includes a Docker Compose stack with WordPress 6.8, PHP 8.5, MySQL 8.4, WP-CLI and Polylang. WordPress is installed automatically, the plugin is activated on first start, and Polylang is configured with English (`en`, default) and Finnish (`fi`).
+The repository includes a Docker Compose stack with WordPress 6.8, PHP 8.5, MySQL 8.4, WP-CLI, Polylang and Mailpit. WordPress is installed automatically, the plugin is activated on first start, and Polylang is configured with English (`en`, default) and Finnish (`fi`).
 
 ### Requirements
 
 - Docker Engine with Compose v2
-- Port `8090` available locally
+- Ports `8090` and `8025` available locally
 
 ### Start the server
 
@@ -49,6 +49,20 @@ The local stack installs and activates Polylang with English (`en`, default) and
 - Set **Newsletter → Settings → Display mode** to **Site language** to render only the current Polylang language. **Stacked** mode shows all configured languages in one view.
 - The current local test site includes a page at <http://localhost:8090/newsletter-test/> and its Finnish translation at <http://localhost:8090/fi/uutiskirje-testi/>. These are ordinary pages and are not recreated after `docker compose down -v`.
 
+### Email testing with Mailpit
+
+The stack includes [Mailpit](https://mailpit.axllent.org/), which catches every email WordPress sends. Nothing is delivered to real recipients.
+
+- Mailpit UI: <http://localhost:8025> (change with `MAILPIT_UI_PORT`)
+- Covers all `wp_mail()` calls from the site and from WP-CLI, including issue sends from **Newsletter → Email**.
+- The transport is configured by the dev-only must-use plugin `docker/mu-plugins/nlwp-mailpit.php`, which is mounted into the container. It is not part of the plugin.
+
+Quick check from the command line:
+
+```bash
+docker compose run --rm --entrypoint wp wp-setup eval 'var_dump( wp_mail( "test@example.test", "Mailpit check", "Hello" ) );'
+```
+
 ### Hot reload
 
 The repository is bind-mounted read-only at:
@@ -70,15 +84,23 @@ docker compose run --rm --entrypoint wp wp-setup plugin list
 docker compose run --rm --entrypoint wp wp-setup option get siteurl
 ```
 
-### Smoke test
+### Tests
 
-The repository includes a real-WordPress smoke test. It resets plugin test content and creates fixtures in the local test site, so run it only against the Docker environment:
+The plugin has a PHPUnit integration suite in `tests/`, built on the WordPress test library. Each test runs against real WordPress with its own fixtures, and the database is rolled back after every test.
+
+Run it locally with Docker:
 
 ```bash
-bin/test-docker.sh
+bin/test.sh                          # latest WordPress
+bin/test.sh --filter EmailRenderer   # one test class or method
+WP_VERSION=6.4 bin/test.sh           # a specific WordPress version
 ```
 
-The command starts the stack, runs the idempotent setup, and executes `tests/nlwp-smoke.php` through `wp eval-file`. The stack is left running afterward.
+The script starts a throwaway MySQL container (`test-db`, on tmpfs) and a PHP 8.5 runner, both under the `test` Compose profile. It installs the Composer dev dependencies into `vendor/` and runs PHPUnit. Your local dev site and its database are not touched.
+
+GitHub Actions runs the suite on WordPress 6.4 (the declared minimum) and the latest release for every push and pull request. The plugin zip is built, and a tagged release is published, only when both pass.
+
+Shared fixtures live in `tests/TestCase.php`: English and Finnish, two categories, three events and a November issue, created through the real editor save handlers. Email tests extend `tests/EmailTestCase.php`, which adds email settings.
 
 ### Logs and debugging
 

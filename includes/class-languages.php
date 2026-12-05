@@ -110,26 +110,49 @@ class Languages {
 	}
 
 	/**
-	 * Get the default language code.
+	 * Enabled language codes in the configured order. This is the fallback
+	 * order: missing text falls back to the first language that has it.
+	 *
+	 * @return string[]
+	 */
+	public static function fallback_order(): array {
+		return array_values( array_column( self::all( true ), 'code' ) );
+	}
+
+	/**
+	 * The first enabled language. Used when no language is requested.
+	 *
+	 * No language is special in storage; this only reflects the order set on
+	 * the Languages settings tab.
 	 *
 	 * @return string
 	 */
 	public static function default_code(): string {
-		$settings = Settings::get_settings();
-		$default  = self::sanitize_code( (string) ( $settings['default_language'] ?? '' ) );
-		$enabled  = self::all( true );
-
-		foreach ( $enabled as $language ) {
-			if ( $language['code'] === $default ) {
-				return $default;
-			}
-		}
-
-		if ( ! empty( $enabled ) ) {
-			return $enabled[0]['code'];
+		$order = self::fallback_order();
+		if ( ! empty( $order ) ) {
+			return $order[0];
 		}
 
 		return self::sanitize_code( Settings::fallback_language()['code'] );
+	}
+
+	/**
+	 * Codes to try for a requested language: the language itself, then the
+	 * rest of the fallback order.
+	 *
+	 * @param string $lang Requested language code.
+	 * @return string[]
+	 */
+	public static function fallback_chain( string $lang ): array {
+		$lang  = self::resolve_code( $lang );
+		$chain = array( $lang );
+		foreach ( self::fallback_order() as $code ) {
+			if ( $code !== $lang ) {
+				$chain[] = $code;
+			}
+		}
+
+		return $chain;
 	}
 
 	/**
@@ -191,29 +214,6 @@ class Languages {
 		}
 
 		return self::resolve_code( (string) get_locale() );
-	}
-
-	/**
-	 * Get a language label.
-	 *
-	 * @param string $code   Language code.
-	 * @param string $format Label format: short, name or code.
-	 * @return string
-	 */
-	public static function label( string $code, string $format = 'short' ): string {
-		$language = self::get( $code );
-		if ( ! $language ) {
-			return strtoupper( $code );
-		}
-
-		if ( 'name' === $format ) {
-			return $language['label'];
-		}
-		if ( 'code' === $format ) {
-			return $language['code'];
-		}
-
-		return $language['short'] ? $language['short'] : strtoupper( $language['code'] );
 	}
 
 	/**

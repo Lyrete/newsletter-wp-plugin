@@ -1,0 +1,19 @@
+{
+    "name": "nlwp/newsletter-wp-plugin",
+    "description": "Newsletter Publisher WordPress plugin (development dependencies only).",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "require-dev": {
+        "phpunit/phpunit": "^9.6",
+        "yoast/phpunit-polyfills": "^1.1 || ^2.0",
+        "wp-phpunit/wp-phpunit": "*",
+        "johnpbloch/wordpress-core": "*"
+    },
+    "config": {
+        "sort-packages": true,
+        "platform-check": false
+    },
+    "scripts": {
+        "test": "phpunit"
+    }
+}

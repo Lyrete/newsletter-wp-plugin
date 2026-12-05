@@ -89,15 +89,18 @@ class Email_Renderer {
 		}
 		$languages = array_values( array_unique( $languages ) );
 
-		if ( '' === $primary || ! in_array( $primary, $codes, true ) ) {
-			$primary = $default;
-		}
-		if ( empty( $languages ) ) {
+		// The first selected language is the primary language. With nothing
+		// selected, fall back to a valid primary language or the site default.
+		if ( ! empty( $languages ) ) {
+			$primary = $languages[0];
+		} else {
+			if ( '' === $primary || ! in_array( $primary, $codes, true ) ) {
+				$primary = $default;
+			}
 			$languages = array( $primary );
 		}
 
 		$title_layout = sanitize_key( (string) ( $value['title_layout'] ?? $defaults['title_layout'] ) );
-		$label_format = sanitize_key( (string) ( $value['label_format'] ?? $defaults['label_format'] ) );
 		$desc_sep     = sanitize_key( (string) ( $value['description_separator'] ?? $defaults['description_separator'] ) );
 		$title_sep    = isset( $value['title_separator'] ) ? nlwp_sanitize_separator( $value['title_separator'] ) : (string) $defaults['title_separator'];
 		$custom_sep   = isset( $value['description_custom_separator'] ) ? sanitize_textarea_field( (string) $value['description_custom_separator'] ) : '';
@@ -107,11 +110,9 @@ class Email_Renderer {
 			'primary_language'             => $primary,
 			'title_layout'                 => in_array( $title_layout, array( 'inline', 'block' ), true ) ? $title_layout : 'inline',
 			'title_separator'              => '' !== trim( $title_sep ) ? $title_sep : (string) $defaults['title_separator'],
-			'title_labels'                 => ! empty( $value['title_labels'] ),
-			'label_format'                 => in_array( $label_format, array( 'short', 'name', 'code' ), true ) ? $label_format : 'short',
 			'description_separator'        => in_array( $desc_sep, array( 'none', 'line', 'custom' ), true ) ? $desc_sep : 'none',
 			'description_custom_separator' => $custom_sep,
-			'description_labels'           => ! empty( $value['description_labels'] ),
+			'show_toc'                     => isset( $value['show_toc'] ) ? ! empty( $value['show_toc'] ) : ! empty( $defaults['show_toc'] ),
 		);
 	}
 
@@ -199,6 +200,10 @@ class Email_Renderer {
 
 		$groups = Content::build_groups( $issue_id, $context, $settings );
 
+		// List lines at the top always keep each title on one line.
+		$toc_formatting                 = $formatting;
+		$toc_formatting['title_layout'] = 'inline';
+
 		$data_groups = array();
 		foreach ( $groups as $group ) {
 			$events = array();
@@ -215,6 +220,7 @@ class Email_Renderer {
 				$events[] = array(
 					'number'      => (int) $event['number'],
 					'title'       => self::compose_title_items( $event['title_items'], $formatting, $format ),
+					'toc_title'   => self::compose_title_items( $event['title_items'], $toc_formatting, $format ),
 					'description' => self::compose_description_items( $event['description_items'], $formatting, $format ),
 					'date'        => self::clean_text( self::date_text( $event['date'], $primary, $settings ), $format ),
 					'attachment'  => $attachment,
@@ -227,8 +233,8 @@ class Email_Renderer {
 			);
 		}
 
-		$header = self::clean_text( self::setting_text( 'email_header', $primary, $settings ), $format );
-		$footer = self::clean_text( self::setting_text( 'email_footer', $primary, $settings ), $format );
+		$header = self::branding( $issue_id, 'header', $format, $settings );
+		$footer = self::branding( $issue_id, 'footer', $format, $settings );
 		$title  = self::compose_title_items( $title_items, $formatting, $format );
 		$intro  = self::compose_description_items( $intro_items, $formatting, $format );
 		$date   = '';
@@ -250,6 +256,7 @@ class Email_Renderer {
 			'groups'     => $data_groups,
 			'footer'     => $footer,
 			'formatting' => $formatting,
+			'show_toc'   => ! empty( $formatting['show_toc'] ),
 			'site_name'  => (string) get_bloginfo( 'name' ),
 		);
 	}
@@ -273,13 +280,6 @@ class Email_Renderer {
 			$text = self::clean_text( (string) ( $item['text'] ?? '' ), $format );
 			if ( '' === $text ) {
 				continue;
-			}
-
-			if ( ! empty( $formatting['title_labels'] ) ) {
-				$label = Languages::label( (string) ( $item['code'] ?? '' ), (string) $formatting['label_format'] );
-				if ( '' !== $label ) {
-					$text = ( 'html' === $format ? esc_html( $label ) : $label ) . ': ' . $text;
-				}
 			}
 
 			$parts[] = $text;
@@ -316,13 +316,6 @@ class Email_Renderer {
 			$text = self::clean_text( (string) ( $item['text'] ?? '' ), $format );
 			if ( '' === $text ) {
 				continue;
-			}
-
-			if ( ! empty( $formatting['description_labels'] ) ) {
-				$label = Languages::label( (string) ( $item['code'] ?? '' ), (string) $formatting['label_format'] );
-				if ( '' !== $label ) {
-					$text = ( 'html' === $format ? esc_html( $label ) : $label ) . ': ' . $text;
-				}
 			}
 
 			$parts[] = $text;
@@ -436,6 +429,60 @@ class Email_Renderer {
 	}
 
 	/**
+	 * Raw branding HTML for an issue: the per-issue override when enabled,
+	 * otherwise the global setting. An empty override removes it.
+	 *
+	 * @param int    $issue_id Issue ID.
+	 * @param string $part     header or footer.
+	 * @param array  $settings Settings.
+	 * @return string
+	 */
+	public static function branding_source( int $issue_id, string $part, array $settings ): string {
+		$part = 'footer' === $part ? 'footer' : 'header';
+
+		if ( '1' === (string) get_post_meta( $issue_id, '_nlwp_email_' . $part . '_override', true ) ) {
+			return (string) get_post_meta( $issue_id, '_nlwp_email_' . $part, true );
+		}
+
+		return (string) ( $settings['email'][ $part ] ?? '' );
+	}
+
+	/**
+	 * Branding header or footer rendered for a format.
+	 *
+	 * @param int    $issue_id Issue ID.
+	 * @param string $part     header or footer.
+	 * @param string $format   plain or html.
+	 * @param array  $settings Settings.
+	 * @return string
+	 */
+	private static function branding( int $issue_id, string $part, string $format, array $settings ): string {
+		$html = trim( wp_kses_post( self::branding_source( $issue_id, $part, $settings ) ) );
+		if ( '' === $html ) {
+			return '';
+		}
+
+		if ( 'html' === $format ) {
+			// Text without block markup keeps its line breaks.
+			return preg_match( '/<(p|div|br|table|ul|ol|h[1-6])\b/i', $html ) ? $html : nl2br( $html );
+		}
+
+		// Plain text: keep link targets visible and drop images.
+		$text = preg_replace_callback(
+			'/<a\b[^>]*\bhref=(["\'])(.*?)\1[^>]*>(.*?)<\/a>/is',
+			static function ( array $m ): string {
+				$url   = html_entity_decode( $m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+				$label = trim( wp_strip_all_tags( $m[3] ) );
+				return ( '' === $label || $label === $url ) ? $url : $label . ' (' . $url . ')';
+			},
+			$html
+		);
+		$text = preg_replace( '/<img\b[^>]*>/i', '', (string) $text );
+
+		return Content::to_plain( (string) $text );
+	}
+
+	/**
 	 * Email body format.
 	 *
 	 * @param array $settings Settings.
@@ -489,19 +536,21 @@ class Email_Renderer {
 	}
 
 	/**
-	 * Default language code from settings.
+	 * Default language code: the first enabled language in the order.
 	 *
 	 * @param array $settings Settings.
 	 * @return string
 	 */
 	private static function default_code( array $settings ): string {
-		$codes   = self::configured_codes( $settings );
-		$default = Languages::sanitize_code( (string) ( $settings['default_language'] ?? '' ) );
-
-		if ( '' !== $default && in_array( $default, $codes, true ) ) {
-			return $default;
+		$languages = isset( $settings['languages'] ) && is_array( $settings['languages'] ) ? $settings['languages'] : array();
+		foreach ( $languages as $language ) {
+			$code = Languages::sanitize_code( (string) ( $language['code'] ?? '' ) );
+			if ( '' !== $code && ! empty( $language['enabled'] ) ) {
+				return $code;
+			}
 		}
 
-		return ! empty( $codes ) ? $codes[0] : 'en';
+		$codes = self::configured_codes( $settings );
+		return ! empty( $codes ) ? $codes[0] : Languages::default_code();
 	}
 }

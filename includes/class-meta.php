@@ -116,6 +116,22 @@ class Meta {
 					return Email_Renderer::sanitize_formatting( $value );
 				},
 			),
+			'_nlwp_email_header'          => array(
+				'type'              => 'string',
+				'sanitize_callback' => 'wp_kses_post',
+			),
+			'_nlwp_email_footer'          => array(
+				'type'              => 'string',
+				'sanitize_callback' => 'wp_kses_post',
+			),
+			'_nlwp_email_header_override' => array(
+				'type'              => 'string',
+				'sanitize_callback' => 'sanitize_key',
+			),
+			'_nlwp_email_footer_override' => array(
+				'type'              => 'string',
+				'sanitize_callback' => 'sanitize_key',
+			),
 			'_nlwp_email_last_send'   => array(
 				'type'              => 'string',
 				'sanitize_callback' => 'sanitize_text_field',

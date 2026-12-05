@@ -205,19 +205,6 @@
 	border-top: 1px solid var(--nlwp-border, #dcdcdc);
 }
 
-.nlwp-lang-label {
-	display: inline-block;
-	margin-right: 0.2rem;
-	padding: 0.05rem 0.35rem;
-	background: var(--nlwp-border, #dcdcdc);
-	color: var(--nlwp-muted, #666666);
-	border-radius: 0.25rem;
-	font-size: 0.72em;
-	font-weight: 700;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
-	vertical-align: middle;
-}
 
 .nlwp-lang-line {
 	display: block;
@@ -264,6 +251,128 @@
 	text-align: center;
 }
 
+/* ------------------------------------------------------------------
+ * Classic style (default): flat rows with a left chevron, matching the
+ * original newsletter page. The rules above form the "cards" style.
+ * ------------------------------------------------------------------ */
+
+.nlwp-style-classic {
+	padding: 18px;
+	background: transparent;
+	border: 0;
+	border-radius: 0;
+	line-height: 1.5;
+}
+
+.nlwp-style-classic .nlwp-intro {
+	margin-top: 0;
+	padding: 1em 18px;
+	background: var(--nlwp-surface, #f1f1f1);
+	border-radius: var(--nlwp-radius, 10px);
+}
+
+.nlwp-style-classic .nlwp-groups {
+	gap: 0.5rem;
+}
+
+.nlwp-style-classic .nlwp-category-title {
+	margin: 0;
+	padding: 10px;
+	border-bottom: 0;
+	font-size: 1.25em;
+	font-weight: 700;
+}
+
+.nlwp-style-classic .nlwp-events {
+	gap: 0;
+}
+
+.nlwp-style-classic .nlwp-event {
+	background: transparent;
+	border: 0;
+	border-radius: 0;
+	overflow: visible;
+}
+
+.nlwp-style-classic .nlwp-event-summary,
+.nlwp-style-classic .nlwp-event-heading {
+	display: block;
+	margin: 0;
+	padding: 10px;
+	background: transparent;
+	color: var(--nlwp-text, #1f1f1f);
+}
+
+.nlwp-style-classic .nlwp-event-summary::after {
+	content: none;
+}
+
+.nlwp-style-classic .nlwp-event-summary::before {
+	content: "";
+	display: inline-block;
+	width: 0.45em;
+	height: 0.45em;
+	margin: 0 0.6em 0.1em 0.1em;
+	border-right: 2px solid var(--nlwp-accent, #000f89);
+	border-bottom: 2px solid var(--nlwp-accent, #000f89);
+	transform: rotate(-45deg);
+	transition: transform 0.18s ease;
+	vertical-align: middle;
+}
+
+.nlwp-style-classic .nlwp-event[open] > .nlwp-event-summary::before {
+	transform: rotate(45deg);
+}
+
+.nlwp-style-classic .nlwp-event-number,
+.nlwp-style-classic .nlwp-event-title {
+	color: inherit;
+	font-weight: inherit;
+}
+
+.nlwp-style-classic .nlwp-event-date {
+	margin-left: 0;
+	color: inherit;
+	font-size: 1em;
+	font-weight: 700;
+}
+
+.nlwp-style-classic .nlwp-event-summary:hover,
+.nlwp-style-classic .nlwp-event[open] > .nlwp-event-summary {
+	background: transparent;
+	color: var(--nlwp-accent, #000f89);
+	font-weight: 700;
+}
+
+.nlwp-style-classic .nlwp-event-summary:focus-visible {
+	background: transparent;
+	outline: 2px solid var(--nlwp-accent, #000f89);
+	outline-offset: 0;
+	border-radius: 4px;
+}
+
+.nlwp-style-classic .nlwp-event-body {
+	margin: 0 0 0.5rem;
+	padding: 1em 18px;
+	background: var(--nlwp-surface, #f1f1f1);
+	border-top: 0;
+	border-radius: var(--nlwp-radius, 10px);
+}
+
+.nlwp-style-classic .nlwp-intro p:first-child,
+.nlwp-style-classic .nlwp-event-body p:first-child {
+	margin-top: 0;
+}
+
+.nlwp-style-classic .nlwp-intro p:last-child,
+.nlwp-style-classic .nlwp-event-body p:last-child {
+	margin-bottom: 0;
+}
+
+.nlwp-style-classic .nlwp-event-static {
+	padding: 0;
+}
+
 @media (max-width: 600px) {
 	.nlwp {
 		margin-left: 0;
@@ -279,5 +388,16 @@
 	.nlwp-event-body {
 		padding-left: 0.75rem;
 		padding-right: 0.75rem;
+	}
+}
+
+@media (max-width: 600px) {
+	.nlwp-style-classic {
+		padding: 0.5rem 0;
+	}
+
+	.nlwp-style-classic .nlwp-event-body {
+		padding-left: 12px;
+		padding-right: 12px;
 	}
 }

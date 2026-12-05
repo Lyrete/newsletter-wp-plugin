@@ -28,52 +28,52 @@ class Translations {
 	/**
 	 * Get a translated post field.
 	 *
+	 * All languages are stored in the _nlwp_translations meta. With $fallback,
+	 * missing text falls back through the language order.
+	 *
 	 * @param int    $post_id  Post ID.
 	 * @param string $field    title, description or intro.
 	 * @param string $lang     Language code.
-	 * @param bool   $fallback Fall back to the default language.
+	 * @param bool   $fallback Fall back through the language order.
 	 * @return string
 	 */
 	public static function get_post_text( int $post_id, string $field, string $lang, bool $fallback = true ): string {
-		$lang    = Languages::resolve_code( $lang );
-		$default = Languages::default_code();
-		$post    = get_post( $post_id );
-
-		if ( ! $post ) {
-			return '';
-		}
-
-		if ( $lang === $default ) {
-			return 'title' === $field ? (string) $post->post_title : (string) $post->post_content;
-		}
-
-		$translations = self::get_post_translations( $post_id );
-		$value        = isset( $translations[ $lang ][ $field ] ) ? (string) $translations[ $lang ][ $field ] : '';
-
-		if ( '' !== $value ) {
-			return $value;
-		}
-
-		if ( $fallback ) {
-			return 'title' === $field ? (string) $post->post_title : (string) $post->post_content;
-		}
-
-		return '';
+		return self::get_post_text_lang( $post_id, $field, $lang, $fallback )[0];
 	}
 
 	/**
-	 * Determine whether an event or issue has any translation for a language.
+	 * Get a translated post field and the language it was found in.
+	 *
+	 * @param int    $post_id  Post ID.
+	 * @param string $field    title, description or intro.
+	 * @param string $lang     Language code.
+	 * @param bool   $fallback Fall back through the language order.
+	 * @return array{0:string,1:string} Text and its language code.
+	 */
+	public static function get_post_text_lang( int $post_id, string $field, string $lang, bool $fallback = true ): array {
+		$lang         = Languages::resolve_code( $lang );
+		$translations = self::get_post_translations( $post_id );
+		$chain        = $fallback ? Languages::fallback_chain( $lang ) : array( $lang );
+
+		foreach ( $chain as $code ) {
+			$value = isset( $translations[ $code ][ $field ] ) ? (string) $translations[ $code ][ $field ] : '';
+			if ( '' !== trim( $value ) ) {
+				return array( $value, $code );
+			}
+		}
+
+		return array( '', $lang );
+	}
+
+	/**
+	 * Determine whether an event or issue has any text in a language.
 	 *
 	 * @param int    $post_id Post ID.
 	 * @param string $lang    Language code.
 	 * @return bool
 	 */
 	public static function has_translation( int $post_id, string $lang ): bool {
-		$lang = Languages::resolve_code( $lang );
-		if ( $lang === Languages::default_code() ) {
-			return true;
-		}
-
+		$lang         = Languages::resolve_code( $lang );
 		$translations = self::get_post_translations( $post_id );
 		if ( empty( $translations[ $lang ] ) || ! is_array( $translations[ $lang ] ) ) {
 			return false;
@@ -86,6 +86,31 @@ class Translations {
 		}
 
 		return false;
+	}
+
+	/**
+	 * First non-empty title in the language order, for the admin label
+	 * stored in post_title.
+	 *
+	 * @param array $translations Translations array.
+	 * @return string
+	 */
+	public static function admin_title( array $translations ): string {
+		$codes = Languages::fallback_order();
+		foreach ( array_keys( $translations ) as $code ) {
+			if ( ! in_array( (string) $code, $codes, true ) ) {
+				$codes[] = (string) $code;
+			}
+		}
+
+		foreach ( $codes as $code ) {
+			$title = isset( $translations[ $code ]['title'] ) ? trim( (string) $translations[ $code ]['title'] ) : '';
+			if ( '' !== $title ) {
+				return $title;
+			}
+		}
+
+		return '';
 	}
 
 	/**
@@ -115,28 +140,42 @@ class Translations {
 	 *
 	 * @param int    $term_id  Term ID.
 	 * @param string $lang     Language code.
-	 * @param bool   $fallback Fall back to the default label.
+	 * @param bool   $fallback Fall back through the language order, then the term name.
 	 * @return string
 	 */
 	public static function get_term_label( int $term_id, string $lang, bool $fallback = true ): string {
-		$term = get_term( $term_id, Taxonomy::TAXONOMY );
-		if ( ! $term || is_wp_error( $term ) ) {
-			return '';
-		}
+		return self::get_term_label_lang( $term_id, $lang, $fallback )[0];
+	}
 
+	/**
+	 * Get a category label and the language it was found in.
+	 *
+	 * The term name is the admin name and only used when no label exists.
+	 *
+	 * @param int    $term_id  Term ID.
+	 * @param string $lang     Language code.
+	 * @param bool   $fallback Fall back through the language order, then the term name.
+	 * @return array{0:string,1:string}
+	 */
+	public static function get_term_label_lang( int $term_id, string $lang, bool $fallback = true ): array {
+		$term = get_term( $term_id, Taxonomy::TAXONOMY );
 		$lang = Languages::resolve_code( $lang );
-		if ( $lang === Languages::default_code() ) {
-			return (string) $term->name;
+		if ( ! $term || is_wp_error( $term ) ) {
+			return array( '', $lang );
 		}
 
 		$labels = get_term_meta( $term_id, '_nlwp_label_translations', true );
-		$value  = is_array( $labels ) && isset( $labels[ $lang ] ) ? (string) $labels[ $lang ] : '';
+		$labels = is_array( $labels ) ? $labels : array();
+		$chain  = $fallback ? Languages::fallback_chain( $lang ) : array( $lang );
 
-		if ( '' !== $value ) {
-			return $value;
+		foreach ( $chain as $code ) {
+			$value = isset( $labels[ $code ] ) ? trim( (string) $labels[ $code ] ) : '';
+			if ( '' !== $value ) {
+				return array( $value, $code );
+			}
 		}
 
-		return $fallback ? (string) $term->name : '';
+		return $fallback ? array( (string) $term->name, $lang ) : array( '', $lang );
 	}
 
 	/**
@@ -158,10 +197,11 @@ class Translations {
 		}
 
 		if ( $fallback ) {
-			$default = Languages::default_code();
-			$value   = isset( $strings[ $key ][ $default ] ) ? (string) $strings[ $key ][ $default ] : '';
-			if ( '' !== $value ) {
-				return $value;
+			foreach ( Languages::fallback_chain( $lang ) as $code ) {
+				$value = isset( $strings[ $key ][ $code ] ) ? (string) $strings[ $key ][ $code ] : '';
+				if ( '' !== $value ) {
+					return $value;
+				}
 			}
 			return self::builtin_string( $key );
 		}
@@ -241,12 +281,11 @@ class Translations {
 			$configured[ $language['code'] ] = true;
 		}
 
-		$default = Languages::default_code();
-		$out     = array();
+		$out = array();
 
 		foreach ( $value as $lang => $data ) {
 			$lang = Languages::sanitize_code( (string) $lang );
-			if ( '' === $lang || $lang === $default || ! isset( $configured[ $lang ] ) || ! is_array( $data ) ) {
+			if ( '' === $lang || ! isset( $configured[ $lang ] ) || ! is_array( $data ) ) {
 				continue;
 			}
 
@@ -254,7 +293,7 @@ class Translations {
 			foreach ( $fields as $field => $type ) {
 				$raw = isset( $data[ $field ] ) ? $data[ $field ] : '';
 				if ( 'html' === $type ) {
-					$clean[ $field ] = wp_kses_post( (string) $raw );
+					$clean[ $field ] = wp_kses_post( str_replace( array( "\r\n", "\r" ), "\n", (string) $raw ) );
 				} else {
 					$clean[ $field ] = sanitize_text_field( (string) $raw );
 				}
@@ -291,12 +330,11 @@ class Translations {
 			$configured[ $language['code'] ] = true;
 		}
 
-		$default = Languages::default_code();
-		$out     = array();
+		$out = array();
 
 		foreach ( $value as $lang => $label ) {
 			$lang = Languages::sanitize_code( (string) $lang );
-			if ( '' === $lang || $lang === $default || ! isset( $configured[ $lang ] ) ) {
+			if ( '' === $lang || ! isset( $configured[ $lang ] ) ) {
 				continue;
 			}
 

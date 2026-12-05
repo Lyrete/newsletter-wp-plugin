@@ -2,10 +2,10 @@
 /**
  * Plugin Name: Newsletter Publisher
  * Description: Publish multilingual newsletter issues on your website with configurable layouts, categories, events and appearance.
- * Version: 0.2.0
+ * Version: 0.3.0
  * Requires at least: 6.4
  * Requires PHP: 8.5
- * Author: Newsletter Publisher contributors
+ * Author: Tommi Alajoki
  * License: GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: newsletter-wp-plugin
@@ -14,7 +14,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NLWP_VERSION', '0.2.0' );
+define( 'NLWP_VERSION', '0.3.0' );
 define( 'NLWP_FILE', __FILE__ );
 define( 'NLWP_DIR', plugin_dir_path( __FILE__ ) );
 define( 'NLWP_URL', plugin_dir_url( __FILE__ ) );
@@ -26,6 +26,7 @@ require_once NLWP_DIR . 'includes/class-meta.php';
 require_once NLWP_DIR . 'includes/class-languages.php';
 require_once NLWP_DIR . 'includes/class-translations.php';
 require_once NLWP_DIR . 'includes/class-settings.php';
+require_once NLWP_DIR . 'includes/class-admin-fields.php';
 require_once NLWP_DIR . 'includes/class-settings-page.php';
 require_once NLWP_DIR . 'includes/class-issue-selection.php';
 require_once NLWP_DIR . 'includes/class-content.php';
@@ -39,6 +40,7 @@ require_once NLWP_DIR . 'includes/class-email-sender.php';
 require_once NLWP_DIR . 'includes/class-admin-email.php';
 require_once NLWP_DIR . 'includes/class-shortcode.php';
 require_once NLWP_DIR . 'includes/class-block.php';
+require_once NLWP_DIR . 'includes/class-upgrade.php';
 require_once NLWP_DIR . 'includes/class-plugin.php';
 
 register_activation_hook( __FILE__, array( 'NLWP\\Plugin', 'activate' ) );

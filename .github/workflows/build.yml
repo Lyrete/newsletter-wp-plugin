@@ -13,8 +13,60 @@ permissions:
   contents: read
 
 jobs:
+  test:
+    name: Tests (WordPress ${{ matrix.wp }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The declared minimum ("Requires at least") and the latest release.
+        wp: ['6.4', 'latest']
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: wordpress_test
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u root -proot --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      WP_TESTS_DB_HOST: 127.0.0.1
+      WP_TESTS_DB_NAME: wordpress_test
+      WP_TESTS_DB_USER: root
+      WP_TESTS_DB_PASSWORD: root
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mysqli
+          coverage: none
+          tools: composer:v2
+
+      - name: Pin WordPress version
+        if: matrix.wp != 'latest'
+        run: |
+          composer require --dev --no-update --no-interaction \
+            "johnpbloch/wordpress-core:${{ matrix.wp }}.*" \
+            "wp-phpunit/wp-phpunit:${{ matrix.wp }}.*"
+
+      - name: Install test dependencies
+        run: composer update --no-interaction --no-progress --prefer-dist
+
+      - name: Run PHPUnit
+        run: vendor/bin/phpunit
+
   build:
     name: Validate and build
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -38,12 +90,12 @@ jobs:
 
       - name: Check JavaScript syntax
         run: |
-          find . -name '*.js' -not -path './node_modules/*' -print0 \
+          find . -name '*.js' -not -path './node_modules/*' -not -path './vendor/*' -print0 \
             | xargs -0 -n1 node --check
 
       - name: Validate JSON
         run: |
-          find . -name '*.json' -not -path './node_modules/*' -print0 \
+          find . -name '*.json' -not -path './node_modules/*' -not -path './vendor/*' -print0 \
             | xargs -0 -n1 php -r '
               json_decode(file_get_contents($argv[1]));
               if (json_last_error() !== JSON_ERROR_NONE) {

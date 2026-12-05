@@ -54,7 +54,7 @@ class Block {
 			'nlwp-newsletter',
 			NLWP_URL . 'assets/css/newsletter.css',
 			array(),
-			NLWP_VERSION
+			nlwp_asset_version( 'assets/css/newsletter.css' )
 		);
 
 		$settings = Settings::get_settings();
@@ -64,7 +64,7 @@ class Block {
 			'nlwp-block-editor',
 			NLWP_URL . 'blocks/newsletter/index.js',
 			array( 'wp-blocks', 'wp-element', 'wp-components', 'wp-block-editor', 'wp-i18n', 'wp-server-side-render' ),
-			NLWP_VERSION,
+			nlwp_asset_version( 'blocks/newsletter/index.js' ),
 			true
 		);
 

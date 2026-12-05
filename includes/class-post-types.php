@@ -63,7 +63,7 @@ class Post_Types {
 				'rewrite'             => false,
 				'exclude_from_search' => true,
 				'show_in_nav_menus'   => false,
-				'supports'            => array( 'title', 'editor', 'revisions' ),
+				'supports'            => array( 'revisions' ),
 				'capability_type'     => 'post',
 				'map_meta_cap'        => true,
 			)
@@ -98,7 +98,7 @@ class Post_Types {
 				'rewrite'             => false,
 				'exclude_from_search' => true,
 				'show_in_nav_menus'   => false,
-				'supports'            => array( 'title', 'editor', 'revisions' ),
+				'supports'            => array( 'revisions' ),
 				'capability_type'     => 'post',
 				'map_meta_cap'        => true,
 			)

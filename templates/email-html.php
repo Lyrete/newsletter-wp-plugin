@@ -2,6 +2,9 @@
 /**
  * Minimal HTML email template.
  *
+ * Same layout as the plain-text email: an event list grouped by category at
+ * the top, then every event as one numbered run separated by rules.
+ *
  * @package NewsletterPublisher
  *
  * @var string $header
@@ -10,14 +13,26 @@
  * @var string $intro
  * @var array  $groups
  * @var string $footer
+ * @var bool   $show_toc
  */
 
 defined( 'ABSPATH' ) || exit;
 
+$nlwp_heading = static function ( array $event, string $title_key, bool $bold_date ): string {
+	$line = (string) $event[ $title_key ];
+	if ( ! empty( $event['number'] ) ) {
+		$line = esc_html( (string) $event['number'] ) . '. ' . $line;
+	}
+	if ( ! empty( $event['date'] ) ) {
+		$line .= ' ' . ( $bold_date ? '<b>' . $event['date'] . '</b>' : $event['date'] );
+	}
+	return $line;
+};
+
 $blocks = array();
 
 if ( '' !== $header ) {
-	$blocks[] = '<p>' . $header . '</p>';
+	$blocks[] = '<div class="nlwp-email-header">' . $header . '</div>';
 }
 if ( '' !== $title ) {
 	$blocks[] = '<h1>' . $title . '</h1>';
@@ -29,34 +44,54 @@ if ( '' !== $intro ) {
 	$blocks[] = '<p>' . $intro . '</p>';
 }
 
+$has_events = false;
 foreach ( $groups as $group ) {
-	if ( ! empty( $group['label'] ) ) {
-		$blocks[] = '<h2>' . $group['label'] . '</h2>';
+	if ( ! empty( $group['events'] ) ) {
+		$has_events = true;
+		break;
 	}
+}
 
-	foreach ( $group['events'] as $event ) {
-		$event_title = (string) $event['title'];
-		if ( ! empty( $event['number'] ) ) {
-			$event_title = $event['number'] . '. ' . $event_title;
-		}
+if ( $has_events && ! empty( $show_toc ) ) {
+	$blocks[] = '<hr>';
 
-		$blocks[] = '<h3>' . $event_title . '</h3>';
+	foreach ( $groups as $group ) {
+		if ( empty( $group['events'] ) ) {
+			continue;
+		}
+		if ( ! empty( $group['label'] ) ) {
+			$blocks[] = '<p><b>' . $group['label'] . '</b></p>';
+		}
+		$lines = array();
+		foreach ( $group['events'] as $event ) {
+			$lines[] = $nlwp_heading( $event, 'toc_title', true );
+		}
+		$blocks[] = '<p>' . implode( '<br>', $lines ) . '</p>';
+	}
+}
 
-		if ( ! empty( $event['date'] ) ) {
-			$blocks[] = '<p>' . $event['date'] . '</p>';
-		}
-		if ( ! empty( $event['description'] ) ) {
-			$blocks[] = '<p>' . $event['description'] . '</p>';
-		}
-		if ( ! empty( $event['attachment'] ) ) {
-			$attachment = $event['attachment'];
-			$blocks[]   = '<p>' . $attachment['label'] . ': <a href="' . esc_url( $attachment['url'] ) . '">' . $attachment['name'] . '</a></p>';
+if ( $has_events ) {
+	$blocks[] = '<hr>';
+
+	foreach ( $groups as $group ) {
+		foreach ( $group['events'] as $event ) {
+			$blocks[] = '<p><b>' . $nlwp_heading( $event, 'title', false ) . '</b></p>';
+
+			if ( ! empty( $event['description'] ) ) {
+				$blocks[] = '<p>' . $event['description'] . '</p>';
+			}
+			if ( ! empty( $event['attachment'] ) ) {
+				$attachment = $event['attachment'];
+				$blocks[]   = '<p>' . $attachment['label'] . ': <a href="' . esc_url( $attachment['url'] ) . '">' . $attachment['name'] . '</a></p>';
+			}
+
+			$blocks[] = '<hr>';
 		}
 	}
 }
 
 if ( '' !== $footer ) {
-	$blocks[] = '<p>' . $footer . '</p>';
+	$blocks[] = '<div class="nlwp-email-footer">' . $footer . '</div>';
 }
 
 echo implode( "\n", $blocks ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped

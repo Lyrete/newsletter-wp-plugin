@@ -190,3 +190,23 @@ function nlwp_admin_media_field( string $name, int $value, string $label = '' ):
 	echo '<button type="button" class="button-link nlwp-media-remove">' . esc_html__( 'Remove', 'newsletter-wp-plugin' ) . '</button>';
 	echo '</div>';
 }
+
+/**
+ * Version string for a plugin asset.
+ *
+ * With SCRIPT_DEBUG on, the file's modification time is used so browsers
+ * fetch a fresh copy whenever the file changes. Otherwise the plugin version.
+ *
+ * @param string $relative_path Path relative to the plugin root.
+ * @return string
+ */
+function nlwp_asset_version( string $relative_path ): string {
+	if ( defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ) {
+		$mtime = @filemtime( NLWP_DIR . $relative_path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		if ( false !== $mtime ) {
+			return NLWP_VERSION . '.' . $mtime;
+		}
+	}
+
+	return NLWP_VERSION;
+}

@@ -47,6 +47,7 @@ class Plugin {
 		Taxonomy::init();
 		Meta::init();
 		Settings::init();
+		Upgrade::init();
 		Settings_Page::init();
 		Admin_Assets::init();
 		Admin_Translations::init();
@@ -79,8 +80,14 @@ class Plugin {
 	public static function activate(): void {
 		Post_Types::register();
 		Taxonomy::register();
-		Taxonomy::create_default_terms();
+		$fresh_install = false === get_option( Settings::OPTION, false );
 		Settings::install_defaults();
+		if ( $fresh_install ) {
+			update_option( Upgrade::OPTION, Upgrade::DB_VERSION );
+		} else {
+			Upgrade::maybe_run();
+		}
+		Taxonomy::create_default_terms();
 		flush_rewrite_rules();
 	}
 

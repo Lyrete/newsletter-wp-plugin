@@ -4,7 +4,7 @@ Tags: newsletter, events, multilingual, gutenberg, shortcode
 Requires at least: 6.4
 Tested up to: 6.8
 Requires PHP: 8.5
-Stable tag: 0.2.0
+Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,8 +25,9 @@ Newsletter Publisher turns newsletter issues into regular WordPress content. Cre
 **Languages**
 
 * Configure any number of languages with their own label, short code, locale and direction.
-* The default language uses the normal post title and content.
-* Other languages are entered in a Translations panel on each issue and event.
+* Drag languages into order. The top enabled language is used when no language is requested, and missing text falls back down the list.
+* Every language is stored the same way: each issue and event has a Content panel with a title and text per language.
+* Write descriptions as plain HTML or in the visual editor.
 * Category labels and interface strings can be translated per language.
 * Choose site-language mode or show all languages back to back, globally and per content type.
 * Optionally hide events that have no translation for the active language.
@@ -100,7 +101,7 @@ Yes. Add languages in the plugin settings and fill in the translation fields. If
 
 = What happens when a translation is missing? =
 
-The default language is used as a fallback by default. You can also hide events that lack a translation for the active language.
+The text falls back to the next language in the order set under Settings → Languages. You can also hide events that lack a translation for the active language.
 
 == Screenshots ==
 
@@ -111,6 +112,23 @@ The default language is used as a fallback by default. You can also hide events 
 
 == Changelog ==
 
+= 0.3.0 =
+* Changed: All languages are now stored the same way, as translations. There is no default language. The order on Settings → Languages decides which language is used when none is requested, and missing text falls back down that list.
+* Changed: Issues and events have one Content box with a title and description per enabled language. Saving no longer erases text in languages that are turned off.
+* Added: Choice between a plain HTML editor and the visual editor for descriptions (Settings → General). The visual editor turns repeated line breaks into paragraphs.
+* Added: Drag-and-drop ordering of languages on Settings → Languages.
+* Added: Categories can be deleted from Settings → Categories. Events in a deleted category can be moved to another category or left without one. The table also shows how many events each category has and has label fields for every language.
+* Added: Emails start with a numbered list of events, grouped by category. HTML emails use horizontal lines between sections.
+* Added: Email languages are a drag-and-drop checklist, and the top checked language is the primary language.
+* Added: Global email header and footer (Settings → Email, HTML allowed), which each issue can override on the compose screen.
+* Changed: The website layout now defaults to a classic look with collapsible events, and the Layout settings tab is more compact.
+* Removed: Language labels such as "EN:" in emails and in back-to-back (stacked) mode, and the related settings.
+* Fixed: Extra blank lines in emails from Windows line breaks, and differences between email and website formatting.
+* Fixed: "Hide events without a translation" now also applies to the first language in the order.
+* Fixed: Browsers now load updated plugin CSS and JavaScript right after an update.
+* Upgrade: A one-time migration copies existing titles, descriptions and category names into the old default language's translations. It never overwrites existing translations, and that language moves to the top of the language order.
+* Development: A PHPUnit test suite runs in GitHub Actions on WordPress 6.4 and latest, and releases are only built when it passes. Mailpit captures local test email.
+
 = 0.2.0 =
 * Added per-issue email composition, preview, send, copy and download.
 * Added configurable email languages, primary language and multilingual title/description formatting.
@@ -120,3 +138,8 @@ The default language is used as a fallback by default. You can also hide events 
 
 = 0.1.0 =
 * Initial website-side release: issues, events, categories, multilingual content, shortcode and block.
+
+== Upgrade Notice ==
+
+= 0.3.0 =
+Content storage changes: all languages are stored as translations and the old default language setting is replaced by the language order. Existing content is migrated automatically on the first admin page load. Back up your database before updating.

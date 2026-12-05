@@ -82,7 +82,7 @@ class Renderer {
 		$context = Content::web_context( $current_lang, $field_mode );
 
 		$site_event_fields = 'site' === $field_mode( 'event_titles' ) || 'site' === $field_mode( 'event_descriptions' );
-		$context['hide_untranslated_lang'] = ( ! empty( $settings['hide_untranslated_events'] ) && $site_event_fields && $current_lang !== Languages::default_code() )
+		$context['hide_untranslated_lang'] = ( ! empty( $settings['hide_untranslated_events'] ) && $site_event_fields )
 			? $current_lang
 			: '';
 
@@ -131,6 +131,7 @@ class Renderer {
 
 		$groups   = self::build_groups( $issue_id, $context, $settings );
 		$classes  = array( 'nlwp', 'nlwp-mode-' . $global_mode, 'nlwp-lang-' . $current_lang );
+		$classes[] = 'nlwp-style-' . ( 'cards' === ( $settings['layout_style'] ?? 'classic' ) ? 'cards' : 'classic' );
 		if ( ! empty( $settings['exclusive_accordion'] ) ) {
 			$classes[] = 'nlwp-exclusive';
 		}
@@ -261,18 +262,12 @@ class Renderer {
 			return '<span class="nlwp-lang-text" lang="' . esc_attr( $items[0]['lang'] ) . '" dir="' . esc_attr( $items[0]['dir'] ) . '">' . $items[0]['html'] . '</span>';
 		}
 
-		$show_labels = ! empty( $settings['stacked']['show_labels'] );
-		$format      = isset( $settings['stacked']['label_format'] ) ? $settings['stacked']['label_format'] : 'short';
-		$block       = isset( $settings['stacked']['title_layout'] ) && 'block' === $settings['stacked']['title_layout'];
-		$separator   = isset( $settings['stacked']['separator'] ) ? (string) $settings['stacked']['separator'] : ' / ';
+		$block     = isset( $settings['stacked']['title_layout'] ) && 'block' === $settings['stacked']['title_layout'];
+		$separator = isset( $settings['stacked']['separator'] ) ? (string) $settings['stacked']['separator'] : ' / ';
 
 		$parts = array();
 		foreach ( $items as $item ) {
-			$part = '';
-			if ( $show_labels ) {
-				$part .= '<span class="nlwp-lang-label">' . esc_html( Languages::label( $item['code'], $format ) ) . '</span> ';
-			}
-			$part .= '<span class="nlwp-lang-text" lang="' . esc_attr( $item['lang'] ) . '" dir="' . esc_attr( $item['dir'] ) . '">' . $item['html'] . '</span>';
+			$part    = '<span class="nlwp-lang-text" lang="' . esc_attr( $item['lang'] ) . '" dir="' . esc_attr( $item['dir'] ) . '">' . $item['html'] . '</span>';
 			$parts[] = $block ? '<span class="nlwp-lang-line">' . $part . '</span>' : $part;
 		}
 
@@ -374,7 +369,8 @@ class Renderer {
 
 		if ( ! empty( $settings['show_end_dates'] ) && '' !== $end && $end !== $start ) {
 			$separator = isset( $settings['end_date_separator'] ) ? (string) $settings['end_date_separator'] : '–';
-			$html     .= '<span class="nlwp-date-separator"> ' . esc_html( $separator ) . ' </span>';
+			// Encode hyphens so wptexturize (run on block output) keeps the separator as typed.
+			$html     .= '<span class="nlwp-date-separator"> ' . str_replace( '-', '&#45;', esc_html( $separator ) ) . ' </span>';
 			$html     .= '<time datetime="' . esc_attr( $end ) . '">' . esc_html( Content::format_date( $end, $lang, $settings ) ) . '</time>';
 		}
 
@@ -453,7 +449,7 @@ class Renderer {
 	 * @return void
 	 */
 	private static function enqueue_assets( array $settings, string $lang ): void {
-		wp_enqueue_style( 'nlwp-newsletter', NLWP_URL . 'assets/css/newsletter.css', array(), NLWP_VERSION );
+		wp_enqueue_style( 'nlwp-newsletter', NLWP_URL . 'assets/css/newsletter.css', array(), nlwp_asset_version( 'assets/css/newsletter.css' ) );
 
 		static $inline_added = false;
 		if ( ! $inline_added ) {
@@ -461,7 +457,7 @@ class Renderer {
 			$inline_added = true;
 		}
 
-		wp_enqueue_script( 'nlwp-newsletter', NLWP_URL . 'assets/js/newsletter.js', array(), NLWP_VERSION, true );
+		wp_enqueue_script( 'nlwp-newsletter', NLWP_URL . 'assets/js/newsletter.js', array(), nlwp_asset_version( 'assets/js/newsletter.js' ), true );
 	}
 
 	/**
