@@ -14,6 +14,7 @@ WP_ADMIN_USER="${WP_ADMIN_USER:-admin}"
 WP_ADMIN_PASSWORD="${WP_ADMIN_PASSWORD:-adminpass}"
 WP_ADMIN_EMAIL="${WP_ADMIN_EMAIL:-admin@example.test}"
 PLUGIN_SLUG="newsletter-wp-plugin"
+POLYLANG_SLUG="polylang"
 INSTALL_LOG="/tmp/nlwp-core-install.log"
 
 log() {
@@ -68,6 +69,22 @@ if wp plugin is-active "$PLUGIN_SLUG" --path="$WP_PATH" >/dev/null 2>&1; then
 else
 	log "Activating Newsletter Publisher..."
 	wp plugin activate "$PLUGIN_SLUG" --path="$WP_PATH"
+fi
+
+# Polylang is only used by the local Docker stack for language switching tests.
+if wp plugin is-installed "$POLYLANG_SLUG" --path="$WP_PATH" >/dev/null 2>&1; then
+	log "Polylang is already installed."
+	wp plugin activate "$POLYLANG_SLUG" --path="$WP_PATH" >/dev/null 2>&1 || log "Could not activate Polylang."
+else
+	log "Installing Polylang for local language switching..."
+	if ! wp plugin install "$POLYLANG_SLUG" --activate --path="$WP_PATH" >>"$INSTALL_LOG" 2>&1; then
+		log "Polylang install failed; continuing without it. See $INSTALL_LOG."
+	fi
+fi
+
+if wp plugin is-active "$POLYLANG_SLUG" --path="$WP_PATH" >/dev/null 2>&1; then
+	log "Configuring Polylang test languages..."
+	wp eval-file /scripts/polylang-setup.php --path="$WP_PATH" || log "Polylang language setup failed."
 fi
 
 wp rewrite structure '/%postname%/' --path="$WP_PATH" >/dev/null 2>&1 || true

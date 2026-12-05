@@ -15,7 +15,7 @@ A WordPress plugin for publishing multilingual newsletter issues on the website 
 
 ## Local WordPress test server
 
-The repository includes a Docker Compose stack with WordPress 6.8, PHP 8.5, MySQL 8.4 and WP-CLI. WordPress is installed automatically and the plugin is activated on first start.
+The repository includes a Docker Compose stack with WordPress 6.8, PHP 8.5, MySQL 8.4, WP-CLI and Polylang. WordPress is installed automatically, the plugin is activated on first start, and Polylang is configured with English (`en`, default) and Finnish (`fi`).
 
 ### Requirements
 
@@ -40,6 +40,14 @@ Once the setup log reports `Ready: http://localhost:8090/wp-admin`, open:
 - Password: `adminpass`
 
 The plugin is installed from the repository and activated automatically.
+
+### Language switching with Polylang
+
+The local stack installs and activates Polylang with English (`en`, default) and Finnish (`fi`). It is only part of the Docker test environment; it is not bundled with the plugin.
+
+- Add the **Language Switcher** block to a page, or use the language switcher in the admin bar while logged in.
+- Set **Newsletter → Settings → Display mode** to **Site language** to render only the current Polylang language. **Stacked** mode shows all configured languages in one view.
+- The current local test site includes a page at <http://localhost:8090/newsletter-test/> and its Finnish translation at <http://localhost:8090/fi/uutiskirje-testi/>. These are ordinary pages and are not recreated after `docker compose down -v`.
 
 ### Hot reload
 

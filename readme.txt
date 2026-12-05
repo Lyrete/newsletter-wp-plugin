@@ -1,5 +1,5 @@
 === Newsletter Publisher ===
-Contributors: newsletterpublisher
+Contributors: Tommi Alajoki
 Tags: newsletter, events, multilingual, gutenberg, shortcode
 Requires at least: 6.4
 Tested up to: 6.8

@@ -146,4 +146,78 @@
 			event.preventDefault();
 		}
 	} );
+
+	function renumberCategoryRows( $tbody ) {
+		$tbody.children( 'tr' ).each( function ( index ) {
+			$( this ).find( '.nlwp-order-input' ).val( index );
+		} );
+	}
+
+	function moveCategoryRow( $row, direction ) {
+		var $tbody = $row.parent();
+
+		if ( direction < 0 ) {
+			var $previous = $row.prev( 'tr' );
+			if ( ! $previous.length ) {
+				return;
+			}
+			$row.insertBefore( $previous );
+		} else {
+			var $next = $row.next( 'tr' );
+			if ( ! $next.length ) {
+				return;
+			}
+			$row.insertAfter( $next );
+		}
+
+		renumberCategoryRows( $tbody );
+		$row.find( '.nlwp-drag-handle' ).trigger( 'focus' );
+	}
+
+	function initCategorySorting() {
+		var $table = $( '.nlwp-category-table' );
+
+		if ( ! $table.length ) {
+			return;
+		}
+
+		var $tbody = $table.find( 'tbody' );
+
+		if ( $.fn.sortable ) {
+			$tbody.sortable( {
+				axis: 'y',
+				cursor: 'move',
+				forcePlaceholderSize: true,
+				handle: '.nlwp-drag-handle',
+				items: '> tr',
+				placeholder: 'nlwp-sortable-placeholder',
+				tolerance: 'pointer',
+				helper: function ( event, $row ) {
+					var $helper = $row.clone();
+
+					$helper.find( 'input, select, textarea, button' ).prop( 'disabled', true );
+					$row.children( 'td, th' ).each( function ( index ) {
+						$helper.children( 'td, th' ).eq( index ).width( $( this ).width() );
+					} );
+
+					return $helper;
+				},
+				update: function () {
+					renumberCategoryRows( $tbody );
+				}
+			} );
+		}
+
+		$tbody.on( 'keydown', '.nlwp-drag-handle', function ( event ) {
+			if ( 'ArrowUp' === event.key ) {
+				event.preventDefault();
+				moveCategoryRow( $( this ).closest( 'tr' ), -1 );
+			} else if ( 'ArrowDown' === event.key ) {
+				event.preventDefault();
+				moveCategoryRow( $( this ).closest( 'tr' ), 1 );
+			}
+		} );
+	}
+
+	$( initCategorySorting );
 }( jQuery ) );

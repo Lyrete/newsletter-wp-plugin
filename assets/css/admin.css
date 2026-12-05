@@ -26,6 +26,45 @@
 	vertical-align: middle;
 }
 
+.nlwp-settings .nlwp-category-table .nlwp-drag-column,
+.nlwp-settings .nlwp-category-table .nlwp-drag-cell {
+	width: 2.25rem;
+	text-align: center;
+}
+
+.nlwp-settings .nlwp-category-table .nlwp-drag-handle {
+	display: inline-block;
+	padding: 0.15rem;
+	color: #8c8f94;
+	cursor: move;
+	border-radius: 3px;
+}
+
+.nlwp-settings .nlwp-category-table .nlwp-drag-handle:hover,
+.nlwp-settings .nlwp-category-table .nlwp-drag-handle:focus {
+	color: #2271b1;
+	background: #f0f6fc;
+}
+
+.nlwp-settings .nlwp-category-table .nlwp-drag-handle:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 1px;
+}
+
+.nlwp-settings .nlwp-category-table tbody tr.nlwp-category-row:hover {
+	background: #f6f7f7;
+}
+
+.nlwp-settings .nlwp-category-table tbody .ui-sortable-helper {
+	background: #fff;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.nlwp-settings .nlwp-category-table tbody .nlwp-sortable-placeholder {
+	visibility: visible !important;
+	background: #f0f6fc;
+}
+
 .nlwp-settings .nlwp-string-table input,
 .nlwp-settings .nlwp-string-table textarea {
 	width: 100%;

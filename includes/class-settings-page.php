@@ -646,11 +646,13 @@ class Settings_Page {
 		$terms = Issue_Selection::sort_terms( $terms );
 
 		echo '<p>' . esc_html__( 'Control the order of categories, hide categories from the newsletter, and translate category labels.', 'newsletter-wp-plugin' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Drag the handle to reorder categories, or edit the order number directly. Lower numbers appear first.', 'newsletter-wp-plugin' ) . '</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="nlwp_save_categories">';
 		wp_nonce_field( 'nlwp_save_categories' );
 
 		echo '<table class="widefat striped nlwp-category-table"><thead><tr>';
+		echo '<th class="nlwp-drag-column"><span class="screen-reader-text">' . esc_html__( 'Reorder', 'newsletter-wp-plugin' ) . '</span></th>';
 		echo '<th>' . esc_html__( 'Category', 'newsletter-wp-plugin' ) . '</th>';
 		echo '<th>' . esc_html__( 'Slug', 'newsletter-wp-plugin' ) . '</th>';
 		echo '<th>' . esc_html__( 'Order', 'newsletter-wp-plugin' ) . '</th>';
@@ -670,10 +672,17 @@ class Settings_Page {
 			$labels  = get_term_meta( $term->term_id, '_nlwp_label_translations', true );
 			$labels  = is_array( $labels ) ? $labels : array();
 
-			echo '<tr>';
+			$drag_label = sprintf(
+				/* translators: %s: category name. */
+				__( 'Reorder %s. Drag, or use the up and down arrow keys.', 'newsletter-wp-plugin' ),
+				$term->name
+			);
+
+			echo '<tr class="nlwp-category-row">';
+			echo '<td class="nlwp-drag-cell"><span class="nlwp-drag-handle dashicons dashicons-menu" role="button" tabindex="0" aria-keyshortcuts="ArrowUp ArrowDown" aria-label="' . esc_attr( $drag_label ) . '" title="' . esc_attr__( 'Drag to reorder', 'newsletter-wp-plugin' ) . '"></span></td>';
 			echo '<td><strong>' . esc_html( $term->name ) . '</strong></td>';
 			echo '<td><code>' . esc_html( $term->slug ) . '</code></td>';
-			echo '<td><input type="number" class="small-text" min="0" step="1" name="nlwp_order[' . (int) $term->term_id . ']" value="' . esc_attr( (string) $order ) . '"></td>';
+			echo '<td><input type="number" class="small-text nlwp-order-input" min="0" step="1" name="nlwp_order[' . (int) $term->term_id . ']" value="' . esc_attr( (string) $order ) . '"></td>';
 			echo '<td><input type="checkbox" name="nlwp_enabled[' . (int) $term->term_id . ']" value="1"' . checked( $enabled, true, false ) . '></td>';
 
 			foreach ( $settings['languages'] as $language ) {
