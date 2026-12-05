@@ -41,6 +41,9 @@ jobs:
             exit 1
           fi
 
+      - name: Check changelog entry
+        run: bin/changelog.sh "${GITHUB_REF_NAME#v}" > /dev/null
+
       - name: Find a build of this commit on main
         id: reuse
         env:
@@ -80,6 +83,9 @@ jobs:
       contents: write
       actions: read
     steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
       - name: Download plugin zip from this run
         if: needs.tag.outputs.reuse_run_id == ''
         uses: actions/download-artifact@v8
@@ -106,8 +112,11 @@ jobs:
             exit 1
           fi
 
+      - name: Write release notes from readme.txt
+        run: bin/changelog.sh "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/release-notes.md"
+
       - name: Create release
         uses: softprops/action-gh-release@v3
         with:
           files: dist/newsletter-wp-plugin.zip
-          generate_release_notes: true
+          body_path: ${{ runner.temp }}/release-notes.md

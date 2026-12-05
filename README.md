@@ -169,7 +169,7 @@ The setup service updates WordPress `home` and `siteurl` to match the new port. 
 ## Releasing
 
 1. Run `make bump` and choose 1 (major), 2 (minor) or 3 (patch), or type a version. `make bump VERSION=patch` (or `major`, `minor`, `1.2.3`) skips the menu. This updates `NLWP_VERSION` and the plugin header in `newsletter-wp-plugin.php`, `Stable tag` in `readme.txt`, and `Project-Id-Version` in the `.pot` file.
-2. Add a changelog section for the new version to `readme.txt`.
+2. Add a `= X.Y.Z =` changelog section for the new version to `readme.txt`. The GitHub release uses this section as its notes, and Publish fails early if it is missing. Preview it with `bin/changelog.sh X.Y.Z`.
 3. Commit, push, and tag the commit with `vX.Y.Z`.
 
 `make` with no target lists the other shortcuts (`make test`, `make build`).
