@@ -173,3 +173,7 @@ The setup service updates WordPress `home` and `siteurl` to match the new port. 
 3. Commit, push, and tag the commit with `vX.Y.Z`.
 
 `make` with no target lists the other shortcuts (`make test`, `make build`).
+
+## License
+
+GPL-2.0-or-later. See [LICENSE](LICENSE) for the full text.
