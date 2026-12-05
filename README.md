@@ -98,7 +98,13 @@ WP_VERSION=6.4 bin/test.sh           # a specific WordPress version
 
 The script starts a throwaway MySQL container (`test-db`, on tmpfs) and a PHP 8.5 runner, both under the `test` Compose profile. It installs the Composer dev dependencies into `vendor/` and runs PHPUnit. Your local dev site and its database are not touched.
 
-GitHub Actions runs the suite on WordPress 6.4 (the declared minimum) and the latest release for every push and pull request. The plugin zip is built, and a tagged release is published, only when both pass.
+GitHub Actions runs the suite on WordPress 6.4 (the declared minimum) and the latest release for every push and pull request. The plugin zip is built, and a tagged release is published, only when both pass. The workflows are split by purpose:
+
+- `.github/workflows/test.yml`: the PHPUnit suite. Other workflows call it, and you can also start it by hand.
+- `.github/workflows/build.yml`: runs the tests, then lints and builds the plugin zip. Runs on pushes to `main` and on pull requests.
+- `.github/workflows/publish.yml`: publishes a GitHub release when a `v*` tag is pushed.
+
+When you push a `v*` tag, the workflow first checks that the tag matches the plugin `Version` and the readme `Stable tag`. If main already built and tested the same commit, the release reuses that run's zip and skips the tests and build. Otherwise, for example when the tag points at a commit main never built, or that build's artifact has expired (90 days by default), the full pipeline runs.
 
 Shared fixtures live in `tests/TestCase.php`: English and Finnish, two categories, three events and a November issue, created through the real editor save handlers. Email tests extend `tests/EmailTestCase.php`, which adds email settings.
 

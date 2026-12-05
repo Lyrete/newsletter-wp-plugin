@@ -1,0 +1,113 @@
+name: Publish release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  # Check the version, and look for a zip that main already built and tested
+  # from the same commit. If there is one, the release reuses it and the build
+  # job (with its tests) is skipped.
+  tag:
+    name: Check tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      reuse_run_id: ${{ steps.reuse.outputs.run_id }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Validate tag version
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#v}"
+          header="$(sed -n 's/^[[:space:]]*\*[[:space:]]*Version:[[:space:]]*//p' newsletter-wp-plugin.php | head -n1)"
+          stable="$(sed -n 's/^Stable tag:[[:space:]]*//p' readme.txt | head -n1)"
+
+          if [ "$tag" != "$header" ]; then
+            echo "Tag version '$tag' does not match plugin Version '$header'." >&2
+            exit 1
+          fi
+
+          if [ "$tag" != "$stable" ]; then
+            echo "Tag version '$tag' does not match readme Stable tag '$stable'." >&2
+            exit 1
+          fi
+
+      - name: Find a build of this commit on main
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build.yml \
+            --branch main --event push --commit "$GITHUB_SHA" --status success \
+            --limit 5 --json databaseId --jq '.[].databaseId')"
+
+          for run in $runs; do
+            artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" \
+              --jq '.artifacts[] | select(.name == "newsletter-wp-plugin" and .expired == false) | .id' | head -n1)"
+            if [ -n "$artifact" ]; then
+              echo "Reusing the tested zip from run $run."
+              echo "run_id=$run" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+
+          echo "No reusable build of $GITHUB_SHA on main; running tests and building."
+
+  # Only when there is no reusable build: run the full test and build pipeline.
+  build:
+    needs: tag
+    if: needs.tag.outputs.reuse_run_id == ''
+    uses: ./.github/workflows/build.yml
+
+  release:
+    name: Publish GitHub release
+    needs: [tag, build]
+    if: >-
+      ${{ !cancelled() && needs.tag.result == 'success' &&
+      (needs.build.result == 'success' || (needs.build.result == 'skipped' && needs.tag.outputs.reuse_run_id != '')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download plugin zip from this run
+        if: needs.tag.outputs.reuse_run_id == ''
+        uses: actions/download-artifact@v8
+        with:
+          name: newsletter-wp-plugin
+          path: dist
+
+      - name: Download tested plugin zip from main
+        if: needs.tag.outputs.reuse_run_id != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: newsletter-wp-plugin
+          path: dist
+          run-id: ${{ needs.tag.outputs.reuse_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Check zip version
+        run: |
+          set -euo pipefail
+          version="$(unzip -p dist/newsletter-wp-plugin.zip newsletter-wp-plugin/newsletter-wp-plugin.php \
+            | sed -n 's/^[[:space:]]*\*[[:space:]]*Version:[[:space:]]*//p' | head -n1)"
+          if [ "$version" != "${GITHUB_REF_NAME#v}" ]; then
+            echo "The zip contains version '$version', expected '${GITHUB_REF_NAME#v}'." >&2
+            exit 1
+          fi
+
+      - name: Create release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: dist/newsletter-wp-plugin.zip
+          generate_release_notes: true
