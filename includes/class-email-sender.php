@@ -90,7 +90,9 @@ class Email_Sender {
 			$message['format'],
 			$settings,
 			count( $recipients ),
-			$message['attachments']
+			$message['attachments'],
+			$message['images'],
+			self::alt_body( $issue_id, $message['format'], $settings )
 		);
 
 		if ( $result['success'] ) {
@@ -127,7 +129,7 @@ class Email_Sender {
 			$message['subject']
 		);
 
-		$result = self::dispatch( $subject, $message['body'], $email, array(), $message['format'], $settings, 1, $message['attachments'] );
+		$result = self::dispatch( $subject, $message['body'], $email, array(), $message['format'], $settings, 1, $message['attachments'], $message['images'], self::alt_body( $issue_id, $message['format'], $settings ) );
 
 		if ( $result['success'] ) {
 			update_post_meta( $issue_id, '_nlwp_email_last_test', (string) current_time( 'mysql' ) );
@@ -212,9 +214,11 @@ class Email_Sender {
 	 * @param array    $settings   Settings.
 	 * @param int      $recipient_count Number of recipients for the message.
 	 * @param string[] $attachments     Files to attach (event attachments).
+	 * @param array    $images          HTML only: image URL in the body => file to embed.
+	 * @param string   $alt_body        HTML only: plain-text version for clients that do not show HTML.
 	 * @return array
 	 */
-	private static function dispatch( string $subject, string $body, string $to, array $bcc, string $format, array $settings, int $recipient_count = 0, array $attachments = array() ): array {
+	private static function dispatch( string $subject, string $body, string $to, array $bcc, string $format, array $settings, int $recipient_count = 0, array $attachments = array(), array $images = array(), string $alt_body = '' ): array {
 		$from_email = self::from_email( $settings );
 		$from_name  = self::from_name( $settings );
 		$reply_to   = self::reply_to( $settings );
@@ -250,8 +254,35 @@ class Email_Sender {
 			$headers[] = 'Bcc: ' . implode( ', ', $bcc );
 		}
 
+		$embed = array();
+		if ( 'html' === $format ) {
+			list( $body, $embed ) = self::embed_images( $body, $images );
+		}
+		// Pictures that could not be embedded are attached as before.
+		foreach ( array_diff( array_values( $images ), array_values( $embed ) ) as $file ) {
+			if ( is_string( $file ) && is_readable( $file ) && ! in_array( $file, $attachments, true ) ) {
+				$attachments[] = $file;
+			}
+		}
+		$alt_body = 'html' === $format ? trim( $alt_body ) : '';
+
+		// wp_mail() clears AltBody and attachments before each message, so
+		// none of this carries over to other emails.
+		$build_parts = static function ( $phpmailer ) use ( $embed, $alt_body ) {
+			foreach ( $embed as $cid => $file ) {
+				$phpmailer->addEmbeddedImage( $file, $cid, wp_basename( $file ) );
+			}
+			if ( '' !== $alt_body ) {
+				$phpmailer->AltBody = $alt_body;
+			}
+		};
+		if ( $embed || '' !== $alt_body ) {
+			add_action( 'phpmailer_init', $build_parts );
+		}
+
 		$sent = wp_mail( $to, $subject, $body, $headers, $attachments );
 
+		remove_action( 'phpmailer_init', $build_parts );
 		remove_action( 'wp_mail_failed', $capture );
 		if ( '' !== $from_email ) {
 			remove_filter( 'wp_mail_from', $from_filter, 99 );
@@ -276,6 +307,48 @@ class Email_Sender {
 				max( 1, $recipient_count )
 			)
 		);
+	}
+
+	/**
+	 * Plain-text version sent along with an HTML email.
+	 *
+	 * @param int    $issue_id Issue ID.
+	 * @param string $format   Format being sent.
+	 * @param array  $settings Settings.
+	 * @return string Empty for plain-text emails.
+	 */
+	private static function alt_body( int $issue_id, string $format, array $settings ): string {
+		return 'html' === $format ? Email_Renderer::message( $issue_id, 'plain', $settings )['body'] : '';
+	}
+
+	/**
+	 * Point the body's pictures at embedded copies (cid: URLs), so they show
+	 * without loading anything from the website.
+	 *
+	 * @param string $body   HTML body.
+	 * @param array  $images Image URL => file.
+	 * @return array Body and the files to embed (content ID => file).
+	 */
+	public static function embed_images( string $body, array $images ): array {
+		$embed = array();
+		$host  = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		foreach ( $images as $src => $file ) {
+			$file = (string) $file;
+			if ( '' === $file || ! is_readable( $file ) ) {
+				continue;
+			}
+
+			$attr = 'src="' . esc_url( (string) $src ) . '"';
+			if ( false === strpos( $body, $attr ) ) {
+				continue;
+			}
+
+			$cid           = 'nlwp-' . md5( $file ) . '@' . ( '' !== $host ? $host : 'localhost' );
+			$body          = str_replace( $attr, 'src="cid:' . $cid . '"', $body );
+			$embed[ $cid ] = $file;
+		}
+
+		return array( $body, $embed );
 	}
 
 	/**

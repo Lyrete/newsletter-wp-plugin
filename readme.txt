@@ -112,6 +112,10 @@ The text falls back to the next language in the order set under Settings → Lan
 
 == Changelog ==
 
+= 0.4.4 =
+* Changed: Pictures in HTML emails are embedded in the email instead of loaded from the website, so they show even when the mail client blocks remote images. They are no longer also sent as a separate attachment. Plain-text emails still attach the file.
+* Added: HTML emails include the plain-text version too, for mail clients that do not show HTML.
+
 = 0.4.3 =
 * Added: Temporary Settings → Advanced → "Legacy events" import. Upload the old system's legacy-events.jsonl, review the events in a dialog and import the selected ones. Events imported earlier are recognised and skipped. This will be removed once the old events are moved.
 * Fixed: Lines in GitHub release notes containing characters such as "Å" or some emoji were split in the "View details" changelog.

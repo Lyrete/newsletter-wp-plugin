@@ -9,7 +9,9 @@ namespace NLWP\Tests;
 
 use NLWP\Admin_Events;
 use NLWP\Content;
+use NLWP\Admin_Email;
 use NLWP\Email_Renderer;
+use NLWP\Email_Sender;
 
 class AttachmentImageTest extends EmailTestCase {
 
@@ -107,5 +109,83 @@ class AttachmentImageTest extends EmailTestCase {
 
 		$this->assertStringContainsString( wp_get_attachment_url( $this->image_id ), $body );
 		$this->assertStringNotContainsString( '<img', $body );
+	}
+
+	public function test_html_email_embeds_the_picture_instead_of_attaching_it(): void {
+		$this->save_details( $this->image_id, 'medium' );
+		$message = Email_Renderer::message( $this->issue_id, 'html', $this->settings );
+
+		$file = get_attached_file( $this->image_id );
+		$src  = wp_get_attachment_image_src( $this->image_id, 'large' )[0];
+		$this->assertSame( array( $src => $file ), $message['images'] );
+		$this->assertNotContains( $file, $message['attachments'] );
+		// The preview, copy and download keep the website URL.
+		$this->assertStringContainsString( 'src="' . esc_url( $src ) . '"', $message['body'] );
+	}
+
+	public function test_plain_email_still_attaches_the_picture(): void {
+		$this->save_details( $this->image_id, 'medium' );
+		$message = Email_Renderer::message( $this->issue_id, 'plain', $this->settings );
+
+		$this->assertSame( array(), $message['images'] );
+		$this->assertContains( get_attached_file( $this->image_id ), $message['attachments'] );
+	}
+
+	public function test_sent_html_points_at_the_embedded_picture(): void {
+		$this->save_details( $this->image_id, 'medium' );
+		$this->update_settings( array( 'email' => array( 'format' => 'html' ) ) );
+		$this->capture_mail();
+
+		Email_Sender::send_test( $this->issue_id, 'test@example.test' );
+
+		$body = $this->mail[0]['message'];
+		$this->assertMatchesRegularExpression( '/<img src="cid:nlwp-[0-9a-f]{32}@[^"]+" alt="Canola field"/', $body );
+		$this->assertStringNotContainsString( 'src="' . esc_url( wp_get_attachment_image_src( $this->image_id, 'large' )[0] ) . '"', $body );
+		$this->assertNotContains( get_attached_file( $this->image_id ), $this->mail[0]['attachments'] );
+	}
+
+	public function test_phpmailer_gets_the_picture_as_an_inline_part(): void {
+		$this->save_details( $this->image_id, 'medium' );
+		$this->update_settings( array( 'email' => array( 'format' => 'html' ) ) );
+		remove_all_filters( 'pre_wp_mail' );
+		reset_phpmailer_instance();
+
+		$this->assertTrue( Email_Sender::send_test( $this->issue_id, 'test@example.test' )['success'] );
+
+		$mailer = tests_retrieve_phpmailer_instance();
+		$parts  = $mailer->getAttachments();
+		$this->assertCount( 1, $parts );
+		$this->assertSame( get_attached_file( $this->image_id ), $parts[0][0] );
+		$this->assertSame( 'inline', $parts[0][6] );
+		$this->assertStringContainsString( 'src="cid:' . $parts[0][7] . '"', $mailer->Body );
+		$this->assertFalse( has_action( 'phpmailer_init' ), 'The embed hook is removed after sending.' );
+		reset_phpmailer_instance();
+	}
+
+	public function test_picture_that_is_not_in_the_body_is_attached(): void {
+		$this->save_details( $this->image_id, 'medium' );
+		$this->update_settings( array( 'email' => array( 'format' => 'html' ) ) );
+		$this->capture_mail();
+		add_filter( 'nlwp_email_html', static function ( $body ) {
+			return preg_replace( '/<img[^>]*>/', '', $body );
+		} );
+
+		Email_Sender::send_test( $this->issue_id, 'test@example.test' );
+
+		$this->assertContains( get_attached_file( $this->image_id ), $this->mail[0]['attachments'] );
+		remove_all_filters( 'nlwp_email_html' );
+	}
+
+	public function test_compose_screen_lists_the_embedded_picture(): void {
+		$this->save_details( $this->image_id, 'medium' );
+		$this->update_settings( array( 'email' => array( 'format' => 'html' ) ) );
+		$_GET['page']     = Admin_Email::PAGE;
+		$_GET['issue_id'] = $this->issue_id;
+
+		ob_start();
+		Admin_Email::render();
+		$html = (string) ob_get_clean();
+
+		$this->assertMatchesRegularExpression( '/<code>canola[^<]*<\/code> \([^)]*, picture in the email\)/', $html );
 	}
 }

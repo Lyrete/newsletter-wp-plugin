@@ -8,6 +8,7 @@
 namespace NLWP\Tests;
 
 use NLWP\Admin_Email;
+use NLWP\Email_Renderer;
 use NLWP\Email_Sender;
 
 class EmailSenderTest extends EmailTestCase {
@@ -149,5 +150,47 @@ class EmailSenderTest extends EmailTestCase {
 
 		$this->assertStringContainsString( '<code>' . wp_basename( $in ) . '</code>', $html );
 		$this->assertStringContainsString( 'Total:', $html );
+	}
+
+	/**
+	 * Send through WordPress's mock PHPMailer instead of the pre_wp_mail capture.
+	 */
+	private function send_with_phpmailer( callable $send ): \MockPHPMailer {
+		remove_all_filters( 'pre_wp_mail' );
+		reset_phpmailer_instance();
+		$result = $send();
+		$this->assertTrue( ! empty( $result['success'] ), (string) ( $result['message'] ?? '' ) );
+		return tests_retrieve_phpmailer_instance();
+	}
+
+	public function test_html_email_includes_the_plain_text_version(): void {
+		$this->update_settings( array( 'email' => array( 'format' => 'html' ) ) );
+		$plain = Email_Renderer::message( $this->issue_id, 'plain' )['body'];
+
+		$mailer = $this->send_with_phpmailer( fn () => Email_Sender::send( $this->issue_id ) );
+
+		$this->assertSame( trim( $plain ), $mailer->AltBody );
+		$this->assertStringContainsString( '<h1>', $mailer->Body );
+		$this->assertStringContainsString( 'multipart/alternative', $mailer->get_sent()->header );
+		$this->assertFalse( has_action( 'phpmailer_init' ) );
+		reset_phpmailer_instance();
+	}
+
+	public function test_test_email_includes_the_plain_text_version(): void {
+		$this->update_settings( array( 'email' => array( 'format' => 'html' ) ) );
+
+		$mailer = $this->send_with_phpmailer( fn () => Email_Sender::send_test( $this->issue_id, 'test@example.test' ) );
+
+		$this->assertStringContainsString( 'November issue', $mailer->AltBody );
+		$this->assertStringNotContainsString( '<', $mailer->AltBody );
+		reset_phpmailer_instance();
+	}
+
+	public function test_plain_email_has_no_alternative_part(): void {
+		$mailer = $this->send_with_phpmailer( fn () => Email_Sender::send( $this->issue_id ) );
+
+		$this->assertSame( '', $mailer->AltBody );
+		$this->assertStringNotContainsString( 'multipart/alternative', $mailer->get_sent()->header );
+		reset_phpmailer_instance();
 	}
 }

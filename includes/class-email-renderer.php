@@ -141,6 +141,12 @@ class Email_Renderer {
 			'body'        => $body,
 			'format'      => $format,
 			'attachments' => (array) apply_filters( 'nlwp_email_attachments', $data['files'], $issue_id, $settings ),
+			/*
+			 * Pictures to embed in an HTML email: image URL in the body => file.
+			 * The body keeps the URLs (for the preview, copy and download);
+			 * Email_Sender points them at the embedded copies when sending.
+			 */
+			'images'      => (array) apply_filters( 'nlwp_email_inline_images', $data['images'], $issue_id, $settings ),
 		);
 	}
 
@@ -207,21 +213,29 @@ class Email_Renderer {
 
 		$data_groups = array();
 		$files       = array();
+		$images      = array();
 		foreach ( $groups as $group ) {
 			$events = array();
 			foreach ( $group['events'] as $event ) {
 				$attachment = null;
 				if ( ! empty( $event['attachment'] ) ) {
-					$file = self::attachment_file( (int) ( $event['attachment']['id'] ?? 0 ) );
-					if ( '' !== $file ) {
-						$files[ $file ] = $file;
+					$image = self::email_image( $event['attachment']['image'] ?? null );
+
+					// HTML emails embed the picture, so its file is not attached as well.
+					if ( 'html' === $format && $image && '' !== $image['file'] ) {
+						$images[ $image['src'] ] = $image['file'];
+					} else {
+						$file = self::attachment_file( (int) ( $event['attachment']['id'] ?? 0 ) );
+						if ( '' !== $file ) {
+							$files[ $file ] = $file;
+						}
 					}
 
 					$attachment = array(
 						'label' => self::compose_title_items( $event['attachment']['label_items'], $formatting, $format ),
 						'name'  => self::clean_text( (string) ( $event['attachment']['name'] ?? '' ), $format ),
 						'url'   => (string) ( $event['attachment']['url'] ?? '' ),
-						'image' => self::email_image( $event['attachment']['image'] ?? null ),
+						'image' => $image,
 					);
 				}
 
@@ -257,6 +271,7 @@ class Email_Renderer {
 			'show_toc'   => ! empty( $formatting['show_toc'] ),
 			'site_name'  => (string) get_bloginfo( 'name' ),
 			'files'      => array_values( $files ),
+			'images'     => $images,
 		);
 	}
 
@@ -426,7 +441,32 @@ class Email_Renderer {
 			'src'   => (string) $image['src'],
 			'alt'   => (string) $image['alt'],
 			'width' => $width,
+			'file'  => self::image_file( (int) ( $image['id'] ?? 0 ) ),
 		);
+	}
+
+	/**
+	 * Path of the 'large' image file (the one the src URL points to), or
+	 * the original when there is no large size.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 * @return string Empty when the file is missing.
+	 */
+	private static function image_file( int $attachment_id ): string {
+		$original = self::attachment_file( $attachment_id );
+		if ( '' === $original ) {
+			return '';
+		}
+
+		$large = image_get_intermediate_size( $attachment_id, 'large' );
+		if ( is_array( $large ) && ! empty( $large['file'] ) ) {
+			$path = trailingslashit( dirname( $original ) ) . wp_basename( (string) $large['file'] );
+			if ( is_readable( $path ) ) {
+				return $path;
+			}
+		}
+
+		return $original;
 	}
 
 	/**

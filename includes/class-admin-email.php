@@ -153,13 +153,14 @@ class Admin_Email {
 	/**
 	 * List the files that are attached to the email.
 	 *
-	 * @param string[] $files File paths.
+	 * @param string[] $files  File paths.
+	 * @param string[] $images Pictures embedded in an HTML email.
 	 * @return void
 	 */
-	private static function attachments_row( array $files ): void {
+	private static function attachments_row( array $files, array $images = array() ): void {
 		echo '<tr><th scope="row">' . esc_html__( 'Attachments', 'newsletter-wp-plugin' ) . '</th><td>';
 
-		if ( empty( $files ) ) {
+		if ( empty( $files ) && empty( $images ) ) {
 			echo '<p class="description">' . esc_html__( 'None. Files attached to the events in this issue are sent with the email.', 'newsletter-wp-plugin' ) . '</p>';
 			echo '</td></tr>';
 			return;
@@ -171,6 +172,11 @@ class Admin_Email {
 			$size   = (int) filesize( $file );
 			$total += $size;
 			echo '<li><code>' . esc_html( wp_basename( $file ) ) . '</code> (' . esc_html( size_format( $size ) ) . ')</li>';
+		}
+		foreach ( array_unique( $images ) as $file ) {
+			$size   = (int) filesize( $file );
+			$total += $size;
+			echo '<li><code>' . esc_html( wp_basename( $file ) ) . '</code> (' . esc_html( size_format( $size ) ) . ', ' . esc_html__( 'picture in the email', 'newsletter-wp-plugin' ) . ')</li>';
 		}
 		echo '</ul>';
 
@@ -237,12 +243,13 @@ class Admin_Email {
 			sprintf(
 				/* translators: %s: email format name. */
 				__( 'Leave empty to use the issue title in the primary language. Sent as %s (change on the Email settings tab).', 'newsletter-wp-plugin' ),
-				'html' === $format ? __( 'minimal HTML', 'newsletter-wp-plugin' ) : __( 'plain text', 'newsletter-wp-plugin' )
+				'html' === $format ? __( 'minimal HTML with a plain-text version', 'newsletter-wp-plugin' ) : __( 'plain text', 'newsletter-wp-plugin' )
 			)
 		);
 		echo '</p></td></tr>';
 
-		self::attachments_row( $plain['attachments'] );
+		$sent = 'html' === $format ? $html : $plain;
+		self::attachments_row( $sent['attachments'], array_values( $sent['images'] ) );
 
 		Admin_Fields::language_order_row( __( 'Languages', 'newsletter-wp-plugin' ), 'formatting[languages]', $languages, $formatting['languages'] );
 		Settings_Page::composition_rows( $formatting, static function ( string $name ): string {
