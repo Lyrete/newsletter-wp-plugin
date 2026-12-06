@@ -16,15 +16,26 @@ class UpdaterTest extends TestCase {
 
 	private int $requests = 0;
 
+	/** @var array|\WP_Error Mocked response for the release's raw readme.txt. */
+	private $readme;
+
+	private int $readme_requests = 0;
+
 	public function set_up(): void {
 		parent::set_up();
 		Updater::clear_cache();
-		$this->requests = 0;
-		$this->response = $this->release( 'v9.9.9' );
+		$this->requests        = 0;
+		$this->readme_requests = 0;
+		$this->response        = $this->release( 'v9.9.9' );
+		$this->readme          = $this->http( "=== Newsletter Publisher ===\nRequires at least: 6.4\nTested up to: 7.1.5\nStable tag: 9.9.9\n" );
 
 		add_filter(
 			'pre_http_request',
 			function ( $pre, $args, $url ) {
+				if ( 0 === strpos( $url, 'https://raw.githubusercontent.com/' . Updater::REPO . '/' ) ) {
+					++$this->readme_requests;
+					return $this->readme;
+				}
 				if ( 0 !== strpos( $url, 'https://api.github.com/repos/' . Updater::REPO . '/releases/latest' ) ) {
 					return $pre;
 				}
@@ -40,6 +51,15 @@ class UpdaterTest extends TestCase {
 		remove_all_filters( 'pre_http_request' );
 		Updater::clear_cache();
 		parent::tear_down();
+	}
+
+	private function http( string $body, int $code = 200 ): array {
+		return array(
+			'response' => array( 'code' => $code, 'message' => 200 === $code ? 'OK' : 'Error' ),
+			'headers'  => array(),
+			'cookies'  => array(),
+			'body'     => $body,
+		);
 	}
 
 	private function release( string $tag, bool $with_zip = true, array $extra = array() ): array {
@@ -138,5 +158,40 @@ class UpdaterTest extends TestCase {
 
 		$this->assertFalse( Updater::details( false, 'plugin_information', (object) array( 'slug' => 'akismet' ) ) );
 		$this->assertFalse( Updater::details( false, 'query_plugins', (object) array( 'slug' => Updater::SLUG ) ) );
+	}
+
+	public function test_tested_version_comes_from_the_release_readme(): void {
+		$this->assertSame( '7.1.5', $this->check()['tested'] );
+		$this->assertSame( 1, $this->readme_requests );
+
+		$info = Updater::details( false, 'plugin_information', (object) array( 'slug' => Updater::SLUG ) );
+		$this->assertSame( '7.1.5', $info->tested );
+		$this->assertSame( 1, $this->readme_requests, 'The popup reuses the cached release.' );
+	}
+
+	public function test_tested_version_falls_back_to_the_installed_readme(): void {
+		$this->readme = $this->http( 'Not found', 404 );
+
+		$installed = Updater::readme_tested( (string) file_get_contents( NLWP_DIR . 'readme.txt' ) );
+		$this->assertNotSame( '', $installed );
+		$this->assertSame( $installed, $this->check()['tested'] );
+	}
+
+	public function test_readme_tested_parsing(): void {
+		$this->assertSame( '7.1.5', Updater::readme_tested( "Requires at least: 6.4\nTested up to: 7.1.5\n" ) );
+		$this->assertSame( '6.9', Updater::readme_tested( "Tested up to: 6.9\r\n" ) );
+		$this->assertSame( '', Updater::readme_tested( "Tested up to: latest\n" ) );
+	}
+
+	public function test_cache_is_short(): void {
+		$this->check();
+		$timeout = (int) get_site_option( '_site_transient_timeout_' . Updater::CACHE );
+		$this->assertLessThanOrEqual( time() + 10 * MINUTE_IN_SECONDS, $timeout );
+		$this->assertGreaterThan( time(), $timeout );
+	}
+
+	public function test_old_cache_entries_without_tested_still_work(): void {
+		set_site_transient( Updater::CACHE, array( 'version' => '9.9.9', 'package' => 'https://example.test/p.zip', 'url' => '', 'body' => '', 'date' => '' ), 600 );
+		$this->assertSame( '', $this->check()['tested'] );
 	}
 }

@@ -2,9 +2,9 @@
 Contributors: Tommi Alajoki
 Tags: newsletter, events, multilingual, gutenberg, shortcode
 Requires at least: 6.4
-Tested up to: 7.1
+Tested up to: 7.1.5
 Requires PHP: 8.5
-Stable tag: 0.4.1
+Stable tag: 0.4.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -111,6 +111,11 @@ The text falls back to the next language in the order set under Settings → Lan
 4. Email compose screen with language and formatting controls.
 
 == Changelog ==
+
+= 0.4.2 =
+* Fixed: Updates from GitHub now report the tested WordPress version (from "Tested up to" in readme.txt), so WordPress no longer shows "Not tested".
+* Changed: The release check is cached for 10 minutes instead of 12 hours. WordPress's own update schedule decides how often it runs.
+* Changed: "Tested up to" is the exact WordPress version the test matrix passed on (7.1.5).
 
 = 0.4.1 =
 * Tested with WordPress 6.4 through 7.1.

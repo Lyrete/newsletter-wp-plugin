@@ -17,6 +17,10 @@ defined( 'ABSPATH' ) || exit;
  * WordPress.org. The answer comes from the latest release and its zip asset,
  * which the Publish workflow attaches to every v* tag. WordPress then handles
  * the update, the "Enable auto-updates" toggle and automatic updates itself.
+ *
+ * WordPress decides how often to check (every 12 hours in the background,
+ * hourly on the Plugins screen, every minute on Dashboard → Updates). The
+ * short cache here only avoids repeat requests within one visit.
  */
 class Updater {
 
@@ -24,8 +28,8 @@ class Updater {
 	const ASSET     = 'newsletter-wp-plugin.zip';
 	const SLUG      = 'newsletter-wp-plugin';
 	const CACHE     = 'nlwp_update_release';
-	const CACHE_TTL = 12 * HOUR_IN_SECONDS;
-	const ERROR_TTL = HOUR_IN_SECONDS;
+	const CACHE_TTL = 10 * MINUTE_IN_SECONDS;
+	const ERROR_TTL = 10 * MINUTE_IN_SECONDS;
 
 	/**
 	 * Register hooks.
@@ -52,7 +56,7 @@ class Updater {
 	/**
 	 * Latest published release with the plugin zip, cached.
 	 *
-	 * @return array|null version, package, url, body; null when unavailable.
+	 * @return array|null version, package, url, body, date, tested; null when unavailable.
 	 */
 	public static function latest_release(): ?array {
 		$cached = get_site_transient( self::CACHE );
@@ -92,7 +96,8 @@ class Updater {
 			return null;
 		}
 
-		$version = ltrim( (string) ( $data['tag_name'] ?? '' ), 'vV' );
+		$tag     = (string) ( $data['tag_name'] ?? '' );
+		$version = ltrim( $tag, 'vV' );
 		if ( ! preg_match( '/^\d+\.\d+\.\d+$/', $version ) ) {
 			return null;
 		}
@@ -114,7 +119,45 @@ class Updater {
 			'url'     => (string) ( $data['html_url'] ?? self::repo_url() . '/releases' ),
 			'body'    => (string) ( $data['body'] ?? '' ),
 			'date'    => (string) ( $data['published_at'] ?? '' ),
+			'tested'  => self::release_tested( $tag ),
 		);
+	}
+
+	/**
+	 * "Tested up to" from the release's readme.txt, falling back to the
+	 * installed copy when GitHub's raw file cannot be read.
+	 *
+	 * @param string $tag Release tag.
+	 * @return string
+	 */
+	private static function release_tested( string $tag ): string {
+		$response = wp_remote_get(
+			'https://raw.githubusercontent.com/' . self::REPO . '/' . rawurlencode( $tag ) . '/readme.txt',
+			array(
+				'timeout' => 10,
+				'headers' => array( 'User-Agent' => 'Newsletter-Publisher-Updater' ),
+			)
+		);
+
+		if ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) {
+			$tested = self::readme_tested( (string) wp_remote_retrieve_body( $response ) );
+			if ( '' !== $tested ) {
+				return $tested;
+			}
+		}
+
+		$local = is_readable( NLWP_DIR . 'readme.txt' ) ? (string) file_get_contents( NLWP_DIR . 'readme.txt' ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		return self::readme_tested( $local );
+	}
+
+	/**
+	 * Read "Tested up to" from readme.txt contents.
+	 *
+	 * @param string $readme readme.txt contents.
+	 * @return string X.Y or X.Y.Z, or empty.
+	 */
+	public static function readme_tested( string $readme ): string {
+		return preg_match( '/^Tested up to:\s*(\d+\.\d+(?:\.\d+)?)\s*$/mi', $readme, $match ) ? $match[1] : '';
 	}
 
 	/**
@@ -144,6 +187,7 @@ class Updater {
 			'version'      => $release['version'],
 			'url'          => $release['url'],
 			'package'      => $release['package'],
+			'tested'       => (string) ( $release['tested'] ?? '' ),
 			'requires'     => (string) ( $plugin_data['RequiresWP'] ?? '' ),
 			'requires_php' => (string) ( $plugin_data['RequiresPHP'] ?? '' ),
 		);
@@ -178,6 +222,7 @@ class Updater {
 			'version'       => $release['version'],
 			'author'        => '<a href="' . esc_url( $plugin['AuthorURI'] ) . '">' . esc_html( $plugin['AuthorName'] ) . '</a>',
 			'homepage'      => self::repo_url(),
+			'tested'        => (string) ( $release['tested'] ?? '' ),
 			'requires'      => $plugin['RequiresWP'],
 			'requires_php'  => $plugin['RequiresPHP'],
 			'last_updated'  => $release['date'],

@@ -78,3 +78,8 @@ if [[ $failed -ne 0 ]]; then
 	echo "Some versions failed. Open their logs for the failing tests."
 	exit 1
 fi
+
+highest="$(sed -n 's/^Testing against WordPress //p' "$LOG_DIR/$last.log" | tail -n1)"
+echo
+echo "All passed. Highest version tested: ${highest:-?} (use it for 'Tested up to' in readme.txt)."
+grep -q "^Tested up to: ${highest}\$" readme.txt 2>/dev/null || echo "readme.txt currently says: $(grep '^Tested up to:' readme.txt)"

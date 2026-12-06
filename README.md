@@ -106,7 +106,7 @@ make test-matrix VERSIONS="6.9 7.1"  # only these versions
 bin/test-matrix.sh 6.4 7.1 -- --filter Updater   # with PHPUnit options
 ```
 
-It runs `bin/test.sh` once per version, about 15 seconds each, and prints a table with the exact WordPress version installed, the result and the time. Full output is in `tmp/test-matrix/<version>.log`. It exits with an error if any version fails, and leaves `vendor/` on the latest WordPress afterwards. Composer downloads are cached in `tmp/composer-cache`, so only the first run downloads each WordPress version. When a new WordPress version comes out, add it to `DEFAULT_VERSIONS` in `bin/test-matrix.sh`, run the matrix, and raise `Tested up to` in `readme.txt` if it passes.
+It runs `bin/test.sh` once per version, about 15 seconds each, and prints a table with the exact WordPress version installed, the result and the time. Full output is in `tmp/test-matrix/<version>.log`. It exits with an error if any version fails, and leaves `vendor/` on the latest WordPress afterwards. Composer downloads are cached in `tmp/composer-cache`, so only the first run downloads each WordPress version. When a new WordPress version comes out, add it to `DEFAULT_VERSIONS` in `bin/test-matrix.sh` and run the matrix. If it passes, copy the exact version it prints (for example `7.1.5`) into `Tested up to` in `readme.txt`. Sites read that value from the release's readme, and WordPress shows "Not tested" for any WordPress version above it.
 
 GitHub Actions runs the suite on WordPress 6.4 (the declared minimum) and the latest release for every push and pull request. The plugin zip is built, and a tagged release is published, only when both pass. The workflows are split by purpose:
 
@@ -182,7 +182,7 @@ The setup service updates WordPress `home` and `siteurl` to match the new port. 
 2. Add a `= X.Y.Z =` changelog section for the new version to `readme.txt`. The GitHub release uses this section as its notes, and Publish fails early if it is missing. Preview it with `bin/changelog.sh X.Y.Z`.
 3. Commit, push, and tag the commit with `vX.Y.Z`.
 
-Installed sites get the new version as a normal plugin update from the GitHub release (the plugin's `Update URI` header points at this repository; see `includes/class-updater.php`). Sites check at most every 12 hours; **Dashboard → Updates → Check again** checks right away. Automatic updates can be turned on per site with **Enable auto-updates** on the Plugins screen. This needs the repository to stay public and each release to have the `newsletter-wp-plugin.zip` asset, which the Publish workflow adds.
+Installed sites get the new version as a normal plugin update from the GitHub release (the plugin's `Update URI` header points at this repository; see `includes/class-updater.php`). Sites see a new release the next time WordPress checks: on its own within 12 hours, within an hour of opening the Plugins screen, or right away with **Dashboard → Updates → Check again**. The update shows as tested up to the `Tested up to` version in that release's `readme.txt`. Automatic updates can be turned on per site with **Enable auto-updates** on the Plugins screen. This needs the repository to stay public and each release to have the `newsletter-wp-plugin.zip` asset, which the Publish workflow adds.
 
 `make` with no target lists the other shortcuts (`make test`, `make build`).
 
