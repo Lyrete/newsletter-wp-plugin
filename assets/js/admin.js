@@ -312,6 +312,30 @@
 		}
 	} );
 
+	// TEMPORARY: legacy event import preview (Settings → Advanced).
+	function updateLegacySubmit( $dialog ) {
+		$dialog.find( '.nlwp-legacy-submit' ).prop( 'disabled', 0 === $dialog.find( 'input[name="nlwp_legacy_ids[]"]:checked' ).length );
+	}
+
+	$( function () {
+		$( 'dialog[data-autoopen]' ).each( function () {
+			if ( 'function' === typeof this.showModal ) {
+				this.showModal();
+			}
+			updateLegacySubmit( $( this ) );
+		} );
+	} );
+
+	$( document ).on( 'click', '.nlwp-legacy-all, .nlwp-legacy-none', function () {
+		var $dialog = $( this ).closest( 'dialog' );
+		$dialog.find( 'input[name="nlwp_legacy_ids[]"]:not(:disabled)' ).prop( 'checked', $( this ).hasClass( 'nlwp-legacy-all' ) );
+		updateLegacySubmit( $dialog );
+	} );
+
+	$( document ).on( 'change', 'input[name="nlwp_legacy_ids[]"]', function () {
+		updateLegacySubmit( $( this ).closest( 'dialog' ) );
+	} );
+
 	// Visual / plain switch for the description and introduction fields.
 	// The fields are plain textareas; the switch turns them into visual
 	// editors and back without reloading, and remembers the choice per user.

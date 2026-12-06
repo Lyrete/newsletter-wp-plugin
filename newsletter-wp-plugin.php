@@ -44,6 +44,7 @@ require_once NLWP_DIR . 'includes/class-shortcode.php';
 require_once NLWP_DIR . 'includes/class-block.php';
 require_once NLWP_DIR . 'includes/class-upgrade.php';
 require_once NLWP_DIR . 'includes/class-updater.php';
+require_once NLWP_DIR . 'includes/class-legacy-import.php'; // TEMPORARY: remove with the legacy import.
 require_once NLWP_DIR . 'includes/class-plugin.php';
 
 register_activation_hook( __FILE__, array( 'NLWP\\Plugin', 'activate' ) );

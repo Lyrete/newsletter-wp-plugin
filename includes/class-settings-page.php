@@ -123,6 +123,12 @@ class Settings_Page {
 			self::render_settings_form( $tab, $settings );
 		}
 
+		// TEMPORARY: remove with the legacy import. Outside the settings form,
+		// because it has forms of its own.
+		if ( 'advanced' === $tab ) {
+			Legacy_Import::render_panel();
+		}
+
 		echo '</div>';
 	}
 

@@ -160,6 +160,10 @@ class UpdaterTest extends TestCase {
 		$this->assertFalse( Updater::details( false, 'query_plugins', (object) array( 'slug' => Updater::SLUG ) ) );
 	}
 
+	public function test_notes_with_multibyte_characters_stay_on_one_line(): void {
+		$this->assertSame( '<ul><li>Added: 🎅 Åland.</li></ul>', Updater::notes_html( "* Added: 🎅 Åland." ) );
+	}
+
 	public function test_tested_version_comes_from_the_release_readme(): void {
 		$this->assertSame( '7.1.5', $this->check()['tested'] );
 		$this->assertSame( 1, $this->readme_requests );

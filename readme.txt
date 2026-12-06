@@ -112,6 +112,10 @@ The text falls back to the next language in the order set under Settings → Lan
 
 == Changelog ==
 
+= 0.4.3 =
+* Added: Temporary Settings → Advanced → "Legacy events" import. Upload the old system's legacy-events.jsonl, review the events in a dialog and import the selected ones. Events imported earlier are recognised and skipped. This will be removed once the old events are moved.
+* Fixed: Lines in GitHub release notes containing characters such as "Å" or some emoji were split in the "View details" changelog.
+
 = 0.4.2 =
 * Fixed: Updates from GitHub now report the tested WordPress version (from "Tested up to" in readme.txt), so WordPress no longer shows "Not tested".
 * Changed: The release check is cached for 10 minutes instead of 12 hours. WordPress's own update schedule decides how often it runs.

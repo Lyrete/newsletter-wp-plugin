@@ -176,11 +176,36 @@ The setup service updates WordPress `home` and `siteurl` to match the new port. 
 - WordPress core and uploads are stored in the `wp_data` volume, so changing the WordPress image tag does not replace an existing core install. Use `docker compose down -v` for a clean install.
 - The plugin mount is read-only, so WordPress cannot modify the repository files.
 
+### Legacy event import (temporary)
+
+Settings → Advanced has a "Legacy events" section for moving events from the old newsletter system. Upload the `legacy-events.jsonl` dump (see `tmp/legacy-event-import/`), check the preview dialog and import the selected events. Already imported events (matched on the `_nlwp_legacy_event_id` meta) are skipped.
+
+When it's no longer needed, delete `includes/class-legacy-import.php` and `tests/LegacyImportTest.php`, and remove the lines marked `TEMPORARY` in `newsletter-wp-plugin.php`, `includes/class-plugin.php`, `includes/class-settings-page.php`, `assets/js/admin.js` and `assets/css/admin.css`.
+
 ## Releasing
+
+### From GitHub
+
+1. Add a `= X.Y.Z =` changelog section for the new version to `readme.txt`, then commit and push it to `main`.
+2. Open **Actions → Release → Run workflow** and choose **new version** with a bump (patch, minor, major), or type an exact version.
+
+The workflow (`.github/workflows/release.yml`) does the following:
+- checks that the tag doesn't exist yet and that the changelog section is there;
+- bumps the version everywhere, the same as `make bump`;
+- commits "chore: release vX.Y.Z" to `main` as `github-actions[bot]`, creates the tag, and pushes both together;
+- runs the Publish workflow for that tag, which tests, builds and creates the release.
+
+To rebuild an existing release, for example to replace a broken zip or update its notes after editing the changelog, run it with **republish existing tag** and the tag (e.g. `0.4.1`) in the version field. The tag and version don't change; the release's zip and notes are replaced.
+
+This needs **Settings → Actions → General → Workflow permissions** set to *Read and write*, and no branch protection rule that stops `github-actions[bot]` pushing to `main`. The release commit is pushed by the workflow, so GitHub doesn't start a separate Build run for it; the Publish run tests and builds it instead.
+
+### Locally
 
 1. Run `make bump` and choose 1 (major), 2 (minor) or 3 (patch), or type a version. `make bump VERSION=patch` (or `major`, `minor`, `1.2.3`) skips the menu. This updates `NLWP_VERSION` and the plugin header in `newsletter-wp-plugin.php`, `Stable tag` in `readme.txt`, and `Project-Id-Version` in the `.pot` file.
 2. Add a `= X.Y.Z =` changelog section for the new version to `readme.txt`. The GitHub release uses this section as its notes, and Publish fails early if it is missing. Preview it with `bin/changelog.sh X.Y.Z`.
-3. Commit, push, and tag the commit with `vX.Y.Z`.
+3. Commit, push, and tag the commit with `vX.Y.Z`, then push the tag. Pushing the tag starts the Publish workflow.
+
+### Updates on installed sites
 
 Installed sites get the new version as a normal plugin update from the GitHub release (the plugin's `Update URI` header points at this repository; see `includes/class-updater.php`). Sites see a new release the next time WordPress checks: on its own within 12 hours, within an hour of opening the Plugins screen, or right away with **Dashboard → Updates → Check again**. The update shows as tested up to the `Tested up to` version in that release's `readme.txt`. Automatic updates can be turned on per site with **Enable auto-updates** on the Plugins screen. This needs the repository to stay public and each release to have the `newsletter-wp-plugin.zip` asset, which the Publish workflow adds.
 

@@ -5,6 +5,8 @@
 # Usage:
 #   bin/bump-version.sh                 # asks: 1) major 2) minor 3) patch, or type a version
 #   bin/bump-version.sh patch           # also: major, minor, or an exact version like 1.2.3
+#   bin/bump-version.sh --yes patch     # no confirmation prompt (used by the Release workflow)
+#   bin/bump-version.sh --print-next minor   # print the resulting version, change nothing
 #
 # Updates the plugin header Version and NLWP_VERSION (newsletter-wp-plugin.php),
 # the Stable tag (readme.txt) and Project-Id-Version (languages/*.pot).
@@ -17,6 +19,18 @@ PLUGIN_FILE="newsletter-wp-plugin.php"
 README_FILE="readme.txt"
 POT_FILE="languages/newsletter-wp-plugin.pot"
 SEMVER='^[0-9]+\.[0-9]+\.[0-9]+$'
+
+assume_yes=0
+print_only=0
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+		-y | --yes) assume_yes=1 ;;
+		--print-next) print_only=1 ;;
+		-*) echo "Error: unknown option '$1'." >&2; exit 1 ;;
+		*) break ;;
+	esac
+	shift
+done
 
 die() {
 	echo "Error: $*" >&2
@@ -69,11 +83,18 @@ fi
 
 [[ "$new" != "$current" ]] || die "the version is already $current."
 
-read -r -p "Bump $current → $new? [y/N] " answer || answer=""
-[[ "$answer" =~ ^[Yy]$ ]] || {
-	echo "Nothing changed."
+if [[ $print_only -eq 1 ]]; then
+	echo "$new"
 	exit 0
-}
+fi
+
+if [[ $assume_yes -eq 0 ]]; then
+	read -r -p "Bump $current → $new? [y/N] " answer || answer=""
+	[[ "$answer" =~ ^[Yy]$ ]] || {
+		echo "Nothing changed."
+		exit 0
+	}
+fi
 
 sed -i -E \
 	-e "s/^define\( 'NLWP_VERSION', '[^']+' \);$/define( 'NLWP_VERSION', '$new' );/" \

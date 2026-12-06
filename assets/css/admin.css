@@ -445,3 +445,65 @@
 	border-left: 4px solid #dba617;
 	background: #fcf9e8;
 }
+
+/* TEMPORARY: legacy event import preview. */
+.nlwp-legacy-import {
+	margin-top: 2rem;
+}
+
+.nlwp-dialog.nlwp-legacy-dialog {
+	width: min(1100px, calc(100vw - 2rem));
+}
+
+.nlwp-legacy-scroll {
+	max-height: 60vh;
+	overflow: auto;
+	border: 1px solid #c3c4c7;
+}
+
+.nlwp-legacy-table {
+	border: 0;
+}
+
+.nlwp-legacy-table thead th,
+.nlwp-legacy-table thead td {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	background: #fff;
+}
+
+.nlwp-legacy-table label {
+	display: block;
+	cursor: pointer;
+}
+
+.nlwp-legacy-lang {
+	display: block;
+	margin-bottom: 0.35rem;
+}
+
+.nlwp-legacy-code {
+	display: inline-block;
+	min-width: 1.75rem;
+	color: #646970;
+	font-size: 11px;
+	font-weight: 600;
+}
+
+.nlwp-legacy-excerpt,
+.nlwp-legacy-id {
+	display: block;
+	color: #646970;
+	font-size: 12px;
+}
+
+.nlwp-legacy-blocked td,
+.nlwp-legacy-blocked label {
+	color: #8c8f94;
+	cursor: default;
+}
+
+.nlwp-legacy-table td:nth-child(3) {
+	white-space: nowrap;
+}

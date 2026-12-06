@@ -50,6 +50,7 @@ class Plugin {
 		Upgrade::init();
 		Updater::init();
 		Settings_Page::init();
+		Legacy_Import::init(); // TEMPORARY: remove with the legacy import.
 		Admin_Assets::init();
 		Admin_Translations::init();
 		Admin_Events::init();

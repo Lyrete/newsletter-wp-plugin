@@ -243,7 +243,7 @@ class Updater {
 	public static function notes_html( string $notes ): string {
 		$items = array();
 		$other = array();
-		foreach ( preg_split( '/\R/', $notes ) as $line ) {
+		foreach ( preg_split( '/\r\n|\r|\n/', $notes ) as $line ) {
 			$line = trim( (string) $line );
 			if ( '' === $line ) {
 				continue;
