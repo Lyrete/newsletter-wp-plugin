@@ -58,6 +58,8 @@ class Admin_Events {
 		$show_date  = get_post_meta( $post->ID, '_nlwp_show_date', true );
 		$show_date  = '' === $show_date ? '1' : (string) $show_date;
 		$attachment = (int) get_post_meta( $post->ID, '_nlwp_attachment_id', true );
+		$image_size = Content::attachment_size( (string) get_post_meta( $post->ID, '_nlwp_attachment_size', true ) );
+		$is_image   = $attachment && wp_attachment_is_image( $attachment );
 
 		echo '<table class="form-table nlwp-event-fields" role="presentation"><tbody>';
 
@@ -75,7 +77,23 @@ class Admin_Events {
 
 		echo '<tr><th scope="row">' . esc_html__( 'Attachment', 'newsletter-wp-plugin' ) . '</th><td>';
 		nlwp_admin_media_field( 'nlwp_attachment_id', $attachment, '' );
-		echo '<p class="description">' . esc_html__( 'Optional file linked below the event description.', 'newsletter-wp-plugin' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Optional file shown below the event description. Images can be shown as a picture.', 'newsletter-wp-plugin' ) . '</p>';
+		echo '</td></tr>';
+
+		$size_labels = array(
+			'link'   => __( 'Show as a link', 'newsletter-wp-plugin' ),
+			'small'  => __( 'Small', 'newsletter-wp-plugin' ),
+			'medium' => __( 'Medium', 'newsletter-wp-plugin' ),
+			'large'  => __( 'Large', 'newsletter-wp-plugin' ),
+			'full'   => __( 'Full width', 'newsletter-wp-plugin' ),
+		);
+		echo '<tr class="nlwp-attachment-size-row"' . ( $is_image ? '' : ' hidden' ) . '><th scope="row"><label for="nlwp-attachment-size">' . esc_html__( 'Picture size', 'newsletter-wp-plugin' ) . '</label></th><td>';
+		echo '<select id="nlwp-attachment-size" name="nlwp_attachment_size">';
+		foreach ( $size_labels as $value => $label ) {
+			echo '<option value="' . esc_attr( $value ) . '"' . selected( $image_size, $value, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		echo '</select>';
+		echo '<p class="description">' . esc_html__( 'How large the picture is shown in the newsletter and in HTML emails.', 'newsletter-wp-plugin' ) . '</p>';
 		echo '</td></tr>';
 
 		echo '</tbody></table>';
@@ -118,6 +136,9 @@ class Admin_Events {
 
 		$attachment = isset( $_POST['nlwp_attachment_id'] ) ? absint( wp_unslash( $_POST['nlwp_attachment_id'] ) ) : 0;
 		update_post_meta( $post_id, '_nlwp_attachment_id', $attachment );
+
+		$size = isset( $_POST['nlwp_attachment_size'] ) ? sanitize_key( wp_unslash( (string) $_POST['nlwp_attachment_size'] ) ) : '';
+		update_post_meta( $post_id, '_nlwp_attachment_size', Content::attachment_size( $size ) );
 	}
 
 	/**

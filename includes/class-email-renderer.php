@@ -137,9 +137,10 @@ class Email_Renderer {
 		}
 
 		return array(
-			'subject' => $data['subject'],
-			'body'    => $body,
-			'format'  => $format,
+			'subject'     => $data['subject'],
+			'body'        => $body,
+			'format'      => $format,
+			'attachments' => (array) apply_filters( 'nlwp_email_attachments', $data['files'], $issue_id, $settings ),
 		);
 	}
 
@@ -205,15 +206,22 @@ class Email_Renderer {
 		$toc_formatting['title_layout'] = 'inline';
 
 		$data_groups = array();
+		$files       = array();
 		foreach ( $groups as $group ) {
 			$events = array();
 			foreach ( $group['events'] as $event ) {
 				$attachment = null;
 				if ( ! empty( $event['attachment'] ) ) {
+					$file = self::attachment_file( (int) ( $event['attachment']['id'] ?? 0 ) );
+					if ( '' !== $file ) {
+						$files[ $file ] = $file;
+					}
+
 					$attachment = array(
 						'label' => self::compose_title_items( $event['attachment']['label_items'], $formatting, $format ),
 						'name'  => self::clean_text( (string) ( $event['attachment']['name'] ?? '' ), $format ),
 						'url'   => (string) ( $event['attachment']['url'] ?? '' ),
+						'image' => self::email_image( $event['attachment']['image'] ?? null ),
 					);
 				}
 
@@ -248,6 +256,7 @@ class Email_Renderer {
 			'formatting' => $formatting,
 			'show_toc'   => ! empty( $formatting['show_toc'] ),
 			'site_name'  => (string) get_bloginfo( 'name' ),
+			'files'      => array_values( $files ),
 		);
 	}
 
@@ -378,6 +387,46 @@ class Email_Renderer {
 		}
 
 		return $out;
+	}
+
+	/**
+	 * Path of an event's attachment file, for attaching it to the email.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 * @return string Empty when the file is missing.
+	 */
+	private static function attachment_file( int $attachment_id ): string {
+		if ( ! $attachment_id ) {
+			return '';
+		}
+
+		$file = get_attached_file( $attachment_id );
+		return is_string( $file ) && is_readable( $file ) ? $file : '';
+	}
+
+	/**
+	 * Picture for an HTML email: source, alt text and display width. Email
+	 * columns are about 600px wide, so larger sizes are capped there.
+	 *
+	 * @param array|null $image Image data from Content.
+	 * @return array|null
+	 */
+	private static function email_image( ?array $image ): ?array {
+		if ( ! is_array( $image ) || empty( $image['src'] ) ) {
+			return null;
+		}
+
+		$max   = (int) $image['max_width'];
+		$width = min( $max ? $max : 600, 600 );
+		if ( (int) $image['width'] > 0 ) {
+			$width = min( $width, (int) $image['width'] );
+		}
+
+		return array(
+			'src'   => (string) $image['src'],
+			'alt'   => (string) $image['alt'],
+			'width' => $width,
+		);
 	}
 
 	/**

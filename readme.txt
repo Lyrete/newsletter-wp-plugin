@@ -27,7 +27,7 @@ Newsletter Publisher turns newsletter issues into regular WordPress content. Cre
 * Configure any number of languages with their own label, short code, locale and direction.
 * Drag languages into order. The top enabled language is used when no language is requested, and missing text falls back down the list.
 * Every language is stored the same way: each issue and event has a Content panel with a title and text per language.
-* Write descriptions as plain HTML or in the visual editor.
+* Write descriptions as plain HTML or in the visual editor, switchable on the edit screen.
 * Category labels and interface strings can be translated per language.
 * Choose site-language mode or show all languages back to back, globally and per content type.
 * Optionally hide events that have no translation for the active language.
@@ -111,6 +111,12 @@ The text falls back to the next language in the order set under Settings → Lan
 4. Email compose screen with language and formatting controls.
 
 == Changelog ==
+
+= 0.3.2 =
+* Changed: The plain/visual editor choice is now a "Visual editor" switch in the Content box on the event and issue edit screens. It switches instantly without losing unsaved text and is remembered for each user. The site-wide option on Settings → General is gone; users who haven't used the switch yet start with the site's previous choice.
+* Added: Image attachments are shown as a picture inside the event instead of a file link, on the website and in HTML emails. A Picture size option in Event details (Small, Medium, Large, Full width, or Show as a link) controls how large it is; existing image attachments show at Medium. Plain-text emails keep the file link.
+* Added: Event attachments are sent as files with the newsletter email and the test email. The compose screen lists them with their total size and warns when the email gets large. Turning off "Show attachments" also stops attaching them.
+* Added: Events slide open and closed on the website. Visitors who have reduced motion turned on still get the instant toggle.
 
 = 0.3.1 =
 * Removed: The issue date is no longer shown under the title in emails. Event dates are unchanged, and the website still shows the issue date when it is turned on.

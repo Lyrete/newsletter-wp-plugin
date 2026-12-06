@@ -50,6 +50,10 @@ class Meta {
 				'type'              => 'integer',
 				'sanitize_callback' => 'absint',
 			),
+			'_nlwp_attachment_size' => array(
+				'type'              => 'string',
+				'sanitize_callback' => array( Content::class, 'attachment_size' ),
+			),
 			'_nlwp_translations'   => array(
 				'type'              => 'array',
 				'sanitize_callback' => array( Translations::class, 'sanitize_event_translations' ),

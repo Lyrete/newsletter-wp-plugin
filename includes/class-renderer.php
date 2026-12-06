@@ -378,6 +378,39 @@ class Renderer {
 	}
 
 	/**
+	 * Render an image attachment as a picture linking to the full image.
+	 *
+	 * @param array  $attachment Attachment data.
+	 * @param string $target     Link target attributes.
+	 * @return string Empty when the attachment is not shown as a picture.
+	 */
+	private static function attachment_image_html( array $attachment, string $target ): string {
+		$image = $attachment['image'] ?? null;
+		if ( ! is_array( $image ) ) {
+			return '';
+		}
+
+		$max   = (int) $image['max_width'];
+		$sizes = $max ? '(max-width: ' . $max . 'px) 100vw, ' . $max . 'px' : '100vw';
+		$img   = wp_get_attachment_image(
+			(int) $image['id'],
+			'large',
+			false,
+			array(
+				'class'   => 'nlwp-image',
+				'alt'     => (string) $image['alt'],
+				'loading' => 'lazy',
+				'sizes'   => $sizes,
+			)
+		);
+		if ( '' === $img ) {
+			return '';
+		}
+
+		return '<figure class="nlwp-attachment-image nlwp-image-' . esc_attr( (string) $image['size'] ) . '"><a href="' . esc_url( (string) $attachment['url'] ) . '"' . $target . '>' . $img . '</a></figure>';
+	}
+
+	/**
 	 * Render an attachment link.
 	 *
 	 * @param array|null $attachment Attachment data.
@@ -403,6 +436,11 @@ class Renderer {
 		$name   = (string) ( $attachment['name'] ?? '' );
 		$style  = 'button' === $settings['attachment_style'] ? 'nlwp-attachment-button' : 'nlwp-attachment-link';
 		$target = ! empty( $settings['attachment_new_tab'] ) ? ' target="_blank" rel="noopener noreferrer"' : '';
+
+		$image = self::attachment_image_html( $attachment, $target );
+		if ( '' !== $image ) {
+			return $image;
+		}
 
 		return '<p class="nlwp-attachment"><a class="' . esc_attr( $style ) . '" href="' . esc_url( $url ) . '"' . $target . '>' . $label . ': <span class="nlwp-attachment-name">' . esc_html( $name ) . '</span></a></p>';
 	}

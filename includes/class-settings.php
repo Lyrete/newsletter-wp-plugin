@@ -52,7 +52,6 @@ class Settings {
 	public static function defaults(): array {
 		return array(
 			'languages'                  => array(),
-			'editor_mode'                => 'plain',
 			'display_mode'               => 'site',
 			'field_modes'                => array(
 				'category_labels'    => 'inherit',
@@ -232,8 +231,7 @@ class Settings {
 			$settings['languages'] = array( self::fallback_language() );
 		}
 
-		$settings['languages']   = self::ensure_enabled( $settings['languages'] );
-		$settings['editor_mode'] = 'rich' === $settings['editor_mode'] ? 'rich' : 'plain';
+		$settings['languages'] = self::ensure_enabled( $settings['languages'] );
 		unset( $settings['default_language'] );
 
 		return apply_filters( 'nlwp_settings', $settings );
@@ -381,7 +379,6 @@ class Settings {
 			$settings['title_tag'] = in_array( $title_tag, array( 'h1', 'h2', 'h3', 'h4', 'h5', 'h6' ), true ) ? $title_tag : 'h2';
 
 			$settings['show_intro']      = ! empty( $input['show_intro'] );
-			$settings['editor_mode']     = isset( $input['editor_mode'] ) && 'rich' === $input['editor_mode'] ? 'rich' : 'plain';
 			$settings['show_issue_date'] = ! empty( $input['show_issue_date'] );
 			$settings['default_period_days'] = isset( $input['default_period_days'] ) ? max( 1, min( 365, absint( $input['default_period_days'] ) ) ) : $settings['default_period_days'];
 			$settings['date_format'] = isset( $input['date_format'] ) && '' !== trim( (string) $input['date_format'] ) ? sanitize_text_field( (string) $input['date_format'] ) : $defaults['date_format'];

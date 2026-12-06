@@ -8,14 +8,23 @@
 namespace NLWP\Tests;
 
 use NLWP\Admin_Translations;
+use NLWP\Settings;
 use NLWP\Translations;
 
 class AdminTranslationsTest extends TestCase {
 
-	private function post_translations( int $post_id, array $translations ): void {
-		$_POST = array(
-			Admin_Translations::NONCE => wp_create_nonce( Admin_Translations::NONCE ),
-			'nlwp_translations'       => $translations,
+	public function tear_down(): void {
+		unset( $GLOBALS['_updated_user_settings'] );
+		parent::tear_down();
+	}
+
+	private function post_translations( int $post_id, array $translations, array $extra = array() ): void {
+		$_POST = array_merge(
+			array(
+				Admin_Translations::NONCE => wp_create_nonce( Admin_Translations::NONCE ),
+				'nlwp_translations'       => $translations,
+			),
+			$extra
 		);
 		wp_update_post( array( 'ID' => $post_id ) );
 		$_POST = array();
@@ -64,5 +73,53 @@ class AdminTranslationsTest extends TestCase {
 
 	public function test_plain_editor_only_normalizes_line_endings(): void {
 		$this->assertSame( "One<br><br>\nTwo", Admin_Translations::normalize_body( "One<br><br>\r\nTwo", false ) );
+	}
+
+	private function choose_editor( string $mode ): void {
+		update_user_option( get_current_user_id(), 'user-settings', Admin_Translations::USER_SETTING . '=' . $mode, false );
+		unset( $GLOBALS['_updated_user_settings'] );
+	}
+
+	private function render_box( int $post_id ): string {
+		ob_start();
+		Admin_Translations::render( get_post( $post_id ) );
+		return (string) ob_get_clean();
+	}
+
+	public function test_editor_defaults_to_plain(): void {
+		$this->assertSame( 'plain', Admin_Translations::editor_mode() );
+	}
+
+	public function test_editor_falls_back_to_the_old_site_setting(): void {
+		$this->update_settings( array( 'editor_mode' => 'rich' ) );
+		$this->assertSame( 'rich', Admin_Translations::editor_mode() );
+
+		$this->choose_editor( 'plain' );
+		$this->assertSame( 'plain', Admin_Translations::editor_mode() );
+	}
+
+	public function test_users_choice_sets_the_switch(): void {
+		$html = $this->render_box( $this->e1 );
+		$this->assertMatchesRegularExpression( '/<input type="checkbox" class="nlwp-editor-toggle" name="nlwp_editor_mode" value="rich">/', $html );
+		$this->assertStringContainsString( 'class="widefat code nlwp-body-editor"', $html );
+
+		$this->choose_editor( 'rich' );
+		$html = $this->render_box( $this->e1 );
+		$this->assertStringContainsString( "value=\"rich\" checked='checked'", $html );
+		$this->assertStringContainsString( 'class="widefat code nlwp-body-editor"', $html );
+	}
+
+	public function test_saving_uses_the_editor_the_form_was_written_in(): void {
+		$this->choose_editor( 'rich' );
+		$this->post_translations( $this->e2, array( 'en' => array( 'title' => 'Live concert', 'description' => "One\n\nTwo" ) ) );
+		$this->assertSame( "One\n\nTwo", Translations::get_post_translations( $this->e2 )['en']['description'] );
+
+		$this->choose_editor( 'plain' );
+		$this->post_translations( $this->e2, array( 'en' => array( 'title' => 'Live concert', 'description' => "One\n\nTwo" ) ), array( 'nlwp_editor_mode' => 'rich' ) );
+		$this->assertSame( "<p>One</p>\n<p>Two</p>", Translations::get_post_translations( $this->e2 )['en']['description'] );
+	}
+
+	public function test_editor_setting_is_gone_from_settings(): void {
+		$this->assertArrayNotHasKey( 'editor_mode', Settings::defaults() );
 	}
 }

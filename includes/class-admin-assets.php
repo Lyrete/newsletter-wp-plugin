@@ -54,7 +54,7 @@ class Admin_Assets {
 		wp_enqueue_script(
 			'nlwp-admin',
 			NLWP_URL . 'assets/js/admin.js',
-			array( 'jquery', 'jquery-ui-sortable' ),
+			array( 'jquery', 'jquery-ui-sortable', 'utils' ),
 			nlwp_asset_version( 'assets/js/admin.js' ),
 			true
 		);

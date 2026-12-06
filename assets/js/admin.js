@@ -30,6 +30,7 @@
 			}
 
 			$field.find( '.nlwp-media-id' ).val( attachment.id ).trigger( 'change' );
+			toggleAttachmentSize( $field, 'image' === attachment.type );
 
 			var $preview = $field.find( '.nlwp-media-preview' ).empty();
 
@@ -54,7 +55,13 @@
 		var $field = $( this ).closest( '.nlwp-media-field' );
 		$field.find( '.nlwp-media-id' ).val( '' ).trigger( 'change' );
 		$field.find( '.nlwp-media-preview' ).empty().append( emptyPreview() );
+		toggleAttachmentSize( $field, false );
 	} );
+
+	// The picture size row in Event details applies only to images.
+	function toggleAttachmentSize( $field, isImage ) {
+		$field.closest( 'table' ).find( '.nlwp-attachment-size-row' ).prop( 'hidden', ! isImage );
+	}
 
 	function toggleManualEvents() {
 		var value = $( 'input[name="nlwp_selection_mode"]:checked' ).val();
@@ -303,5 +310,69 @@
 		if ( dialog ) {
 			dialog.close();
 		}
+	} );
+
+	// Visual / plain switch for the description and introduction fields.
+	// The fields are plain textareas; the switch turns them into visual
+	// editors and back without reloading, and remembers the choice per user.
+	var EDITOR_SETTING = 'nlwp_editor';
+
+	function visualEditorSettings() {
+		return {
+			tinymce: {
+				wpautop: true,
+				toolbar1: 'bold,italic,underline,strikethrough,bullist,numlist,blockquote,link,unlink,undo,redo',
+				toolbar2: ''
+			},
+			quicktags: false,
+			mediaButtons: false
+		};
+	}
+
+	function setVisualEditors( $box, visual ) {
+		if ( ! window.wp || ! wp.editor || ! wp.editor.initialize ) {
+			return false;
+		}
+
+		$box.find( 'textarea.nlwp-body-editor' ).each( function () {
+			var id = this.id;
+			var active = window.tinymce && window.tinymce.get( id );
+
+			if ( visual && ! active ) {
+				wp.editor.initialize( id, visualEditorSettings() );
+			} else if ( ! visual && active ) {
+				// Keep the HTML (paragraphs and <br>), not the editor's
+				// blank-line format: the site shows plain fields as HTML.
+				var html = active.getContent();
+				wp.editor.remove( id );
+				this.value = html;
+			}
+		} );
+
+		$box.find( '.nlwp-plain-note' ).prop( 'hidden', visual );
+		$box.find( '.nlwp-rich-note' ).prop( 'hidden', ! visual );
+		return true;
+	}
+
+	$( document ).on( 'change', '.nlwp-editor-toggle', function () {
+		var visual = this.checked;
+		if ( ! setVisualEditors( $( this ).closest( '.inside' ), visual ) ) {
+			this.checked = false;
+			return;
+		}
+		if ( 'function' === typeof window.setUserSetting ) {
+			window.setUserSetting( EDITOR_SETTING, visual ? 'rich' : 'plain' );
+		}
+	} );
+
+	$( function () {
+		$( '.nlwp-editor-toggle' ).each( function () {
+			if ( this.checked && ! setVisualEditors( $( this ).closest( '.inside' ), true ) ) {
+				// No editor scripts: stay on the plain textarea.
+				this.checked = false;
+				$( this ).closest( '.inside' ).find( '.nlwp-plain-note' ).prop( 'hidden', false );
+				$( this ).closest( '.inside' ).find( '.nlwp-rich-note' ).prop( 'hidden', true );
+			}
+		} );
 	} );
 }( jQuery ) );

@@ -19,6 +19,9 @@ class Admin_Translations {
 
 	const NONCE = 'nlwp_translations_nonce';
 
+	/** WordPress user setting that remembers each user's editor choice. */
+	const USER_SETTING = 'nlwp_editor';
+
 	/**
 	 * Register hooks.
 	 *
@@ -50,6 +53,25 @@ class Admin_Translations {
 	}
 
 	/**
+	 * The current user's description editor: rich (visual) or plain.
+	 *
+	 * Stored as a WordPress user setting, which the switch in the Content
+	 * box updates as soon as it is flipped. Users who have not chosen yet
+	 * get the old site-wide setting, if one was saved.
+	 *
+	 * @return string
+	 */
+	public static function editor_mode(): string {
+		$mode = get_user_setting( self::USER_SETTING, '' );
+		if ( 'rich' === $mode || 'plain' === $mode ) {
+			return $mode;
+		}
+
+		$stored = get_option( Settings::OPTION, array() );
+		return is_array( $stored ) && 'rich' === ( $stored['editor_mode'] ?? '' ) ? 'rich' : 'plain';
+	}
+
+	/**
 	 * Body field key for a post type.
 	 *
 	 * @param string $post_type Post type.
@@ -66,14 +88,16 @@ class Admin_Translations {
 	 * @return void
 	 */
 	public static function render( \WP_Post $post ): void {
-		$settings     = Settings::get_settings();
 		$languages    = Languages::all( true );
 		$translations = Translations::get_post_translations( $post->ID );
 		$field        = self::body_field( $post->post_type );
-		$rich         = 'rich' === ( $settings['editor_mode'] ?? 'plain' );
+		$rich         = 'rich' === self::editor_mode();
 		$body_label   = 'intro' === $field ? __( 'Introduction', 'newsletter-wp-plugin' ) : __( 'Description', 'newsletter-wp-plugin' );
 
 		wp_nonce_field( self::NONCE, self::NONCE );
+		wp_enqueue_editor();
+
+		echo '<p class="nlwp-editor-switch"><label><input type="checkbox" class="nlwp-editor-toggle" name="nlwp_editor_mode" value="rich"' . checked( $rich, true, false ) . '> ' . esc_html__( 'Visual editor', 'newsletter-wp-plugin' ) . '</label></p>';
 
 		echo '<p class="description">' . esc_html__( 'Each language is stored separately. Empty languages fall back to the next language in the order set under Settings → Languages.', 'newsletter-wp-plugin' ) . '</p>';
 
@@ -92,29 +116,15 @@ class Admin_Translations {
 			echo '<input type="text" class="widefat" id="' . esc_attr( $id ) . '_title" name="' . esc_attr( $name ) . '[title]" value="' . esc_attr( $title ) . '"></p>';
 
 			echo '<div class="nlwp-translation-body"><label for="' . esc_attr( $id ) . '_body">' . esc_html( $body_label ) . '</label>';
-			if ( $rich ) {
-				wp_editor(
-					$body,
-					$id . '_body',
-					array(
-						'textarea_name' => $name . '[' . $field . ']',
-						'textarea_rows' => 8,
-						'media_buttons' => false,
-						'wpautop'       => true,
-						'teeny'         => true,
-					)
-				);
-			} else {
-				echo '<textarea class="widefat code" rows="6" id="' . esc_attr( $id ) . '_body" name="' . esc_attr( $name ) . '[' . esc_attr( $field ) . ']">' . esc_textarea( $body ) . '</textarea>';
-			}
+			// admin.js turns these into visual editors while the switch is on.
+			echo '<textarea class="widefat code nlwp-body-editor" rows="8" id="' . esc_attr( $id ) . '_body" name="' . esc_attr( $name ) . '[' . esc_attr( $field ) . ']">' . esc_textarea( $body ) . '</textarea>';
 			echo '</div>';
 
 			echo '</fieldset>';
 		}
 
-		if ( ! $rich ) {
-			echo '<p class="description">' . esc_html__( 'HTML is allowed. Line breaks are kept as typed.', 'newsletter-wp-plugin' ) . '</p>';
-		}
+		echo '<p class="description nlwp-plain-note"' . ( $rich ? ' hidden' : '' ) . '>' . esc_html__( 'HTML is allowed. Line breaks are kept as typed.', 'newsletter-wp-plugin' ) . '</p>';
+		echo '<p class="description nlwp-rich-note"' . ( $rich ? '' : ' hidden' ) . '>' . esc_html__( 'Repeated line breaks are saved as paragraph breaks.', 'newsletter-wp-plugin' ) . '</p>';
 	}
 
 	/**
@@ -157,7 +167,8 @@ class Admin_Translations {
 			: array();
 
 		$field  = self::body_field( $post_type );
-		$rich   = 'rich' === ( Settings::get_settings()['editor_mode'] ?? 'plain' );
+		// The editor the form was actually written in.
+		$rich   = isset( $_POST['nlwp_editor_mode'] ) && 'rich' === $_POST['nlwp_editor_mode'];
 		$merged = $post_id ? Translations::get_post_translations( $post_id ) : array();
 
 		foreach ( $raw as $code => $values ) {

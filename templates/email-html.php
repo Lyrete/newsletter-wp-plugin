@@ -78,7 +78,12 @@ if ( $has_events ) {
 			}
 			if ( ! empty( $event['attachment'] ) ) {
 				$attachment = $event['attachment'];
-				$blocks[]   = '<p>' . $attachment['label'] . ': <a href="' . esc_url( $attachment['url'] ) . '">' . $attachment['name'] . '</a></p>';
+				if ( ! empty( $attachment['image'] ) ) {
+					$image    = $attachment['image'];
+					$blocks[] = '<p><a href="' . esc_url( $attachment['url'] ) . '"><img src="' . esc_url( $image['src'] ) . '" alt="' . esc_attr( $image['alt'] ) . '" width="' . (int) $image['width'] . '" style="display:block;width:' . (int) $image['width'] . 'px;max-width:100%;height:auto;border:0"></a></p>';
+				} else {
+					$blocks[] = '<p>' . $attachment['label'] . ': <a href="' . esc_url( $attachment['url'] ) . '">' . $attachment['name'] . '</a></p>';
+				}
 			}
 
 			$blocks[] = '<hr>';

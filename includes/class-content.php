@@ -15,6 +15,59 @@ defined( 'ABSPATH' ) || exit;
 class Content {
 
 	/**
+	 * Picture sizes for image attachments: maximum display width in pixels
+	 * (0 = the full width of the newsletter). "link" shows a file link.
+	 */
+	const ATTACHMENT_SIZES = array(
+		'small'  => 240,
+		'medium' => 400,
+		'large'  => 640,
+		'full'   => 0,
+	);
+
+	/**
+	 * Sanitize a picture size choice.
+	 *
+	 * @param mixed $size Stored or posted value.
+	 * @return string link, small, medium, large or full. Defaults to medium.
+	 */
+	public static function attachment_size( $size ): string {
+		$size = is_string( $size ) ? $size : '';
+		return 'link' === $size || isset( self::ATTACHMENT_SIZES[ $size ] ) ? $size : 'medium';
+	}
+
+	/**
+	 * Picture data for an image attachment shown as a picture, or null.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 * @param int $event_id      Event ID.
+	 * @return array|null
+	 */
+	private static function attachment_image( int $attachment_id, int $event_id ): ?array {
+		$size = self::attachment_size( (string) get_post_meta( $event_id, '_nlwp_attachment_size', true ) );
+		if ( 'link' === $size || ! wp_attachment_is_image( $attachment_id ) ) {
+			return null;
+		}
+
+		$src = wp_get_attachment_image_src( $attachment_id, 'large' );
+		if ( ! $src ) {
+			return null;
+		}
+
+		$alt = trim( (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ) );
+
+		return array(
+			'id'        => $attachment_id,
+			'size'      => $size,
+			'max_width' => self::ATTACHMENT_SIZES[ $size ],
+			'alt'       => '' !== $alt ? $alt : get_the_title( $attachment_id ),
+			'src'       => (string) $src[0],
+			'width'     => (int) $src[1],
+			'height'    => (int) $src[2],
+		);
+	}
+
+	/**
 	 * Build the language context for the website renderer.
 	 *
 	 * @param string   $current_lang Active language.
@@ -419,8 +472,10 @@ class Content {
 						$name = wp_basename( $url );
 					}
 					$attachment = array(
+						'id'          => $attachment_id,
 						'url'         => $url,
 						'name'        => $name,
+						'image'       => self::attachment_image( $attachment_id, $event_id ),
 						'label_items' => self::setting_string_items(
 							'attachment_label',
 							isset( $ui_context['codes'] ) && is_array( $ui_context['codes'] ) ? $ui_context['codes'] : array(),

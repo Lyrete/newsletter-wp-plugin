@@ -195,17 +195,6 @@ class Settings_Page {
 			''
 		);
 
-		self::select_row(
-			'editor_mode',
-			__( 'Description editor', 'newsletter-wp-plugin' ),
-			$settings['editor_mode'],
-			array(
-				'plain' => __( 'Plain HTML', 'newsletter-wp-plugin' ),
-				'rich'  => __( 'Visual editor', 'newsletter-wp-plugin' ),
-			),
-			__( 'Editor for event descriptions and issue introductions. The visual editor saves paragraphs; repeated line breaks become paragraph breaks.', 'newsletter-wp-plugin' )
-		);
-
 		self::checkbox_row( 'show_intro', __( 'Show the issue introduction', 'newsletter-wp-plugin' ), ! empty( $settings['show_intro'] ) );
 		self::checkbox_row( 'show_issue_date', __( 'Show the issue date', 'newsletter-wp-plugin' ), ! empty( $settings['show_issue_date'] ) );
 

@@ -132,6 +132,10 @@
 	transform: rotate(-135deg);
 }
 
+.nlwp-event.nlwp-closing > .nlwp-event-summary::after {
+	transform: rotate(45deg);
+}
+
 .nlwp-event-summary:hover,
 .nlwp-event-summary:focus-visible {
 	background: color-mix(in srgb, var(--nlwp-surface, #f1f1f1) 85%, var(--nlwp-accent, #000f89));
@@ -238,6 +242,33 @@
 	text-decoration: none;
 }
 
+.nlwp-attachment-image {
+	margin: 1rem 0 0;
+}
+
+.nlwp-attachment-image a {
+	display: block;
+}
+
+.nlwp-attachment-image img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: var(--nlwp-radius, 10px);
+}
+
+.nlwp-image-small {
+	max-width: 240px;
+}
+
+.nlwp-image-medium {
+	max-width: 400px;
+}
+
+.nlwp-image-large {
+	max-width: 640px;
+}
+
 .nlwp-empty {
 	margin: 0;
 	color: var(--nlwp-muted, #666666);
@@ -324,6 +355,10 @@
 	transform: rotate(45deg);
 }
 
+.nlwp-style-classic .nlwp-event.nlwp-closing > .nlwp-event-summary::before {
+	transform: rotate(-45deg);
+}
+
 .nlwp-style-classic .nlwp-event-number,
 .nlwp-style-classic .nlwp-event-title {
 	color: inherit;
@@ -342,6 +377,11 @@
 	background: transparent;
 	color: var(--nlwp-accent, #000f89);
 	font-weight: 700;
+}
+
+.nlwp-style-classic .nlwp-event.nlwp-closing > .nlwp-event-summary:not(:hover) {
+	color: var(--nlwp-text, #1f1f1f);
+	font-weight: inherit;
 }
 
 .nlwp-style-classic .nlwp-event-summary:focus-visible {

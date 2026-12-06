@@ -89,7 +89,8 @@ class Email_Sender {
 			$recipients,
 			$message['format'],
 			$settings,
-			count( $recipients )
+			count( $recipients ),
+			$message['attachments']
 		);
 
 		if ( $result['success'] ) {
@@ -126,7 +127,7 @@ class Email_Sender {
 			$message['subject']
 		);
 
-		$result = self::dispatch( $subject, $message['body'], $email, array(), $message['format'], $settings, 1 );
+		$result = self::dispatch( $subject, $message['body'], $email, array(), $message['format'], $settings, 1, $message['attachments'] );
 
 		if ( $result['success'] ) {
 			update_post_meta( $issue_id, '_nlwp_email_last_test', (string) current_time( 'mysql' ) );
@@ -210,9 +211,10 @@ class Email_Sender {
 	 * @param string   $format     plain or html.
 	 * @param array    $settings   Settings.
 	 * @param int      $recipient_count Number of recipients for the message.
+	 * @param string[] $attachments     Files to attach (event attachments).
 	 * @return array
 	 */
-	private static function dispatch( string $subject, string $body, string $to, array $bcc, string $format, array $settings, int $recipient_count = 0 ): array {
+	private static function dispatch( string $subject, string $body, string $to, array $bcc, string $format, array $settings, int $recipient_count = 0, array $attachments = array() ): array {
 		$from_email = self::from_email( $settings );
 		$from_name  = self::from_name( $settings );
 		$reply_to   = self::reply_to( $settings );
@@ -248,7 +250,7 @@ class Email_Sender {
 			$headers[] = 'Bcc: ' . implode( ', ', $bcc );
 		}
 
-		$sent = wp_mail( $to, $subject, $body, $headers );
+		$sent = wp_mail( $to, $subject, $body, $headers, $attachments );
 
 		remove_action( 'wp_mail_failed', $capture );
 		if ( '' !== $from_email ) {

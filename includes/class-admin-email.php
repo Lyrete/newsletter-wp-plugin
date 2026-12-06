@@ -17,6 +17,9 @@ class Admin_Email {
 	const PAGE  = 'nlwp-email';
 	const NONCE = 'nlwp_email_nonce';
 
+	/** Warn on the compose screen when attachments add up to more than this. */
+	const ATTACHMENT_WARNING_BYTES = 10 * MB_IN_BYTES;
+
 	/**
 	 * Register hooks.
 	 *
@@ -148,6 +151,47 @@ class Admin_Email {
 	}
 
 	/**
+	 * List the files that are attached to the email.
+	 *
+	 * @param string[] $files File paths.
+	 * @return void
+	 */
+	private static function attachments_row( array $files ): void {
+		echo '<tr><th scope="row">' . esc_html__( 'Attachments', 'newsletter-wp-plugin' ) . '</th><td>';
+
+		if ( empty( $files ) ) {
+			echo '<p class="description">' . esc_html__( 'None. Files attached to the events in this issue are sent with the email.', 'newsletter-wp-plugin' ) . '</p>';
+			echo '</td></tr>';
+			return;
+		}
+
+		$total = 0;
+		echo '<ul class="nlwp-email-attachments">';
+		foreach ( $files as $file ) {
+			$size   = (int) filesize( $file );
+			$total += $size;
+			echo '<li><code>' . esc_html( wp_basename( $file ) ) . '</code> (' . esc_html( size_format( $size ) ) . ')</li>';
+		}
+		echo '</ul>';
+
+		echo '<p class="description">';
+		echo esc_html(
+			sprintf(
+				/* translators: %s: total file size. */
+				__( 'Files attached to the events in this issue are sent with the email. Total: %s.', 'newsletter-wp-plugin' ),
+				size_format( $total )
+			)
+		);
+		echo '</p>';
+
+		if ( $total > self::ATTACHMENT_WARNING_BYTES ) {
+			echo '<p class="nlwp-warning">' . esc_html__( 'Large emails may be rejected by mail servers, which commonly allow 10–25 MB including encoding overhead. Consider linking large files instead.', 'newsletter-wp-plugin' ) . '</p>';
+		}
+
+		echo '</td></tr>';
+	}
+
+	/**
 	 * Render the compose form for an issue.
 	 *
 	 * @param \WP_Post $issue Issue post.
@@ -197,6 +241,8 @@ class Admin_Email {
 			)
 		);
 		echo '</p></td></tr>';
+
+		self::attachments_row( $plain['attachments'] );
 
 		Admin_Fields::language_order_row( __( 'Languages', 'newsletter-wp-plugin' ), 'formatting[languages]', $languages, $formatting['languages'] );
 		Settings_Page::composition_rows( $formatting, static function ( string $name ): string {

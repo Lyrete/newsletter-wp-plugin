@@ -96,4 +96,58 @@ class EmailSenderTest extends EmailTestCase {
 		}
 		$this->assertStringContainsString( 'page=' . Admin_Email::PAGE, Admin_Email::url( $this->issue_id ) );
 	}
+
+	/**
+	 * Give e2 (in the issue) and e3 (outside it) real uploaded files.
+	 *
+	 * @return string[] File paths for e2 and e3.
+	 */
+	private function attach_files(): array {
+		$in  = (int) self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/canola.jpg' );
+		$out = (int) self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/a2-small.jpg' );
+		update_post_meta( $this->e2, '_nlwp_attachment_id', $in );
+		update_post_meta( $this->e3, '_nlwp_attachment_id', $out );
+
+		return array( get_attached_file( $in ), get_attached_file( $out ) );
+	}
+
+	public function test_event_files_are_attached_to_the_email(): void {
+		list( $in, $out ) = $this->attach_files();
+
+		Email_Sender::send( $this->issue_id );
+
+		// e1's fixture file only exists in the database, so it is skipped.
+		$this->assertSame( array( $in ), $this->mail[0]['attachments'] );
+		$this->assertNotContains( $out, $this->mail[0]['attachments'] );
+	}
+
+	public function test_test_email_has_the_same_attachments(): void {
+		list( $in ) = $this->attach_files();
+
+		Email_Sender::send_test( $this->issue_id, 'test@example.test' );
+
+		$this->assertSame( array( $in ), $this->mail[0]['attachments'] );
+	}
+
+	public function test_no_attachments_when_attachments_are_hidden(): void {
+		$this->attach_files();
+		$this->update_settings( array( 'show_attachments' => false ) );
+
+		Email_Sender::send( $this->issue_id );
+
+		$this->assertSame( array(), $this->mail[0]['attachments'] );
+	}
+
+	public function test_compose_screen_lists_attachments(): void {
+		list( $in ) = $this->attach_files();
+		$_GET['page']     = Admin_Email::PAGE;
+		$_GET['issue_id'] = $this->issue_id;
+
+		ob_start();
+		Admin_Email::render();
+		$html = (string) ob_get_clean();
+
+		$this->assertStringContainsString( '<code>' . wp_basename( $in ) . '</code>', $html );
+		$this->assertStringContainsString( 'Total:', $html );
+	}
 }
