@@ -48,6 +48,7 @@ class Plugin {
 		Meta::init();
 		Settings::init();
 		Upgrade::init();
+		Updater::init();
 		Settings_Page::init();
 		Admin_Assets::init();
 		Admin_Translations::init();

@@ -11,6 +11,7 @@
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: newsletter-wp-plugin
  * Domain Path: /languages
+ * Update URI: https://github.com/Lyrete/newsletter-wp-plugin
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -42,6 +43,7 @@ require_once NLWP_DIR . 'includes/class-admin-email.php';
 require_once NLWP_DIR . 'includes/class-shortcode.php';
 require_once NLWP_DIR . 'includes/class-block.php';
 require_once NLWP_DIR . 'includes/class-upgrade.php';
+require_once NLWP_DIR . 'includes/class-updater.php';
 require_once NLWP_DIR . 'includes/class-plugin.php';
 
 register_activation_hook( __FILE__, array( 'NLWP\\Plugin', 'activate' ) );

@@ -172,6 +172,8 @@ The setup service updates WordPress `home` and `siteurl` to match the new port. 
 2. Add a `= X.Y.Z =` changelog section for the new version to `readme.txt`. The GitHub release uses this section as its notes, and Publish fails early if it is missing. Preview it with `bin/changelog.sh X.Y.Z`.
 3. Commit, push, and tag the commit with `vX.Y.Z`.
 
+Installed sites get the new version as a normal plugin update from the GitHub release (the plugin's `Update URI` header points at this repository; see `includes/class-updater.php`). Sites check at most every 12 hours; **Dashboard → Updates → Check again** checks right away. Automatic updates can be turned on per site with **Enable auto-updates** on the Plugins screen. This needs the repository to stay public and each release to have the `newsletter-wp-plugin.zip` asset, which the Publish workflow adds.
+
 `make` with no target lists the other shortcuts (`make test`, `make build`).
 
 ## License
