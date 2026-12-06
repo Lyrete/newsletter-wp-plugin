@@ -4,9 +4,20 @@ on:
   push:
     tags:
       - 'v*'
+  # release.yml calls this after creating a tag, or to republish an existing
+  # one. (Tags pushed by a workflow do not trigger the push event above.)
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag to publish, e.g. v1.2.3.
+        type: string
+        required: true
 
 permissions:
   contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   # Check the version, and look for a zip that main already built and tested
@@ -23,11 +34,13 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
 
       - name: Validate tag version
         run: |
           set -euo pipefail
-          tag="${GITHUB_REF_NAME#v}"
+          tag="${TAG#v}"
           header="$(sed -n 's/^[[:space:]]*\*[[:space:]]*Version:[[:space:]]*//p' newsletter-wp-plugin.php | head -n1)"
           stable="$(sed -n 's/^Stable tag:[[:space:]]*//p' readme.txt | head -n1)"
 
@@ -42,7 +55,7 @@ jobs:
           fi
 
       - name: Check changelog entry
-        run: bin/changelog.sh "${GITHUB_REF_NAME#v}" > /dev/null
+        run: bin/changelog.sh "${TAG#v}" > /dev/null
 
       - name: Find a build of this commit on main
         id: reuse
@@ -50,8 +63,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          sha="$(git rev-parse HEAD)"
           runs="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build.yml \
-            --branch main --event push --commit "$GITHUB_SHA" --status success \
+            --branch main --event push --commit "$sha" --status success \
             --limit 5 --json databaseId --jq '.[].databaseId')"
 
           for run in $runs; do
@@ -64,13 +78,15 @@ jobs:
             fi
           done
 
-          echo "No reusable build of $GITHUB_SHA on main; running tests and building."
+          echo "No reusable build of $sha on main; running tests and building."
 
   # Only when there is no reusable build: run the full test and build pipeline.
   build:
     needs: tag
     if: needs.tag.outputs.reuse_run_id == ''
     uses: ./.github/workflows/build.yml
+    with:
+      ref: refs/tags/${{ inputs.tag || github.ref_name }}
 
   release:
     name: Publish GitHub release
@@ -85,6 +101,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
 
       - name: Download plugin zip from this run
         if: needs.tag.outputs.reuse_run_id == ''
@@ -107,16 +125,19 @@ jobs:
           set -euo pipefail
           version="$(unzip -p dist/newsletter-wp-plugin.zip newsletter-wp-plugin/newsletter-wp-plugin.php \
             | sed -n 's/^[[:space:]]*\*[[:space:]]*Version:[[:space:]]*//p' | head -n1)"
-          if [ "$version" != "${GITHUB_REF_NAME#v}" ]; then
-            echo "The zip contains version '$version', expected '${GITHUB_REF_NAME#v}'." >&2
+          if [ "$version" != "${TAG#v}" ]; then
+            echo "The zip contains version '$version', expected '${TAG#v}'." >&2
             exit 1
           fi
 
       - name: Write release notes from readme.txt
-        run: bin/changelog.sh "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/release-notes.md"
+        run: bin/changelog.sh "${TAG#v}" > "$RUNNER_TEMP/release-notes.md"
 
       - name: Create release
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ env.TAG }}
           files: dist/newsletter-wp-plugin.zip
           body_path: ${{ runner.temp }}/release-notes.md
+          # Republishing replaces the zip and notes of an existing release.
+          overwrite_files: true

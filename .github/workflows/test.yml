@@ -4,6 +4,11 @@ name: Test
 # publish.yml when a tag needs a fresh build); can be started by hand too.
 on:
   workflow_call:
+    inputs:
+      ref:
+        description: Git ref to test (a tag when publishing). Empty means the triggering commit.
+        type: string
+        default: ''
   workflow_dispatch:
 
 permissions:
@@ -39,6 +44,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2

@@ -1,0 +1,117 @@
+name: Release
+
+# Start a release by hand: Actions → Release → Run workflow.
+#
+# - "new version": bumps the version everywhere (like `make bump`), commits to
+#   main, tags vX.Y.Z and publishes the GitHub release. Write the changelog
+#   section in readme.txt first; the run stops if it is missing.
+# - "republish existing tag": rebuilds and replaces the release (zip and
+#   notes) of a tag that already exists. Versions and the tag do not change.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: What to do
+        type: choice
+        options:
+          - new version
+          - republish existing tag
+        default: new version
+      bump:
+        description: Version bump (new version)
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+        default: patch
+      version:
+        description: Exact version instead of the bump (new version), or the tag to republish, e.g. 0.4.1
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare ${{ inputs.mode }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.result.outputs.tag }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Bump, commit and tag
+        if: inputs.mode == 'new version'
+        env:
+          BUMP: ${{ inputs.bump }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          choice="${VERSION#v}"
+          choice="${choice:-$BUMP}"
+
+          new="$(bin/bump-version.sh --print-next "$choice")"
+          tag="v$new"
+
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "::error::Tag $tag already exists. Use \"republish existing tag\" to rebuild it."
+            exit 1
+          fi
+          if ! bin/changelog.sh "$new" >/dev/null 2>&1; then
+            echo "::error::readme.txt has no '= $new =' changelog section. Add it on main, then run this again."
+            exit 1
+          fi
+
+          bin/bump-version.sh --yes "$new"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore: release $tag"
+          git tag -a "$tag" -m "$tag"
+          git push --atomic origin main "$tag"
+
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Check the tag to republish
+        if: inputs.mode == 'republish existing tag'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "$VERSION" ]; then
+            echo "::error::Enter the tag to republish in the version field, e.g. 0.4.1."
+            exit 1
+          fi
+          tag="v${VERSION#v}"
+          if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "::error::Tag $tag does not exist."
+            exit 1
+          fi
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Result
+        id: result
+        run: |
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Publishing $TAG." >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: prepare
+    uses: ./.github/workflows/publish.yml
+    permissions:
+      contents: write
+      actions: read
+    with:
+      tag: ${{ needs.prepare.outputs.tag }}
