@@ -29,6 +29,7 @@ trap cleanup EXIT
 
 docker compose --profile test run --rm --build \
 	-e WP_CONSTRAINT="$WP_CONSTRAINT" \
+	-e COMPOSER_CACHE_DIR=/app/tmp/composer-cache \
 	phpunit sh -c '
 		set -e
 		# Pin WordPress for this run only; composer.json is restored afterwards.
@@ -37,5 +38,6 @@ docker compose --profile test run --rm --build \
 		composer require --dev --no-update --no-interaction --quiet \
 			"johnpbloch/wordpress-core:$WP_CONSTRAINT" "wp-phpunit/wp-phpunit:$WP_CONSTRAINT"
 		composer update --no-interaction --no-progress --quiet
+		php -r '"'"'include "vendor/johnpbloch/wordpress-core/wp-includes/version.php"; echo "Testing against WordPress $wp_version\n";'"'"'
 		vendor/bin/phpunit "$@"
 	' phpunit "$@"

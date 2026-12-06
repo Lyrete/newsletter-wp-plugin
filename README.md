@@ -98,6 +98,16 @@ WP_VERSION=6.4 bin/test.sh           # a specific WordPress version
 
 The script starts a throwaway MySQL container (`test-db`, on tmpfs) and a PHP 8.5 runner, both under the `test` Compose profile. It installs the Composer dev dependencies into `vendor/` and runs PHPUnit. Your local dev site and its database are not touched.
 
+To test every supported WordPress version locally, run the matrix:
+
+```bash
+make test-matrix                     # every minor version from 6.4 to 7.1
+make test-matrix VERSIONS="6.9 7.1"  # only these versions
+bin/test-matrix.sh 6.4 7.1 -- --filter Updater   # with PHPUnit options
+```
+
+It runs `bin/test.sh` once per version, about 15 seconds each, and prints a table with the exact WordPress version installed, the result and the time. Full output is in `tmp/test-matrix/<version>.log`. It exits with an error if any version fails, and leaves `vendor/` on the latest WordPress afterwards. Composer downloads are cached in `tmp/composer-cache`, so only the first run downloads each WordPress version. When a new WordPress version comes out, add it to `DEFAULT_VERSIONS` in `bin/test-matrix.sh`, run the matrix, and raise `Tested up to` in `readme.txt` if it passes.
+
 GitHub Actions runs the suite on WordPress 6.4 (the declared minimum) and the latest release for every push and pull request. The plugin zip is built, and a tagged release is published, only when both pass. The workflows are split by purpose:
 
 - `.github/workflows/test.yml`: the PHPUnit suite. Other workflows call it, and you can also start it by hand.

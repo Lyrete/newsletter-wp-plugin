@@ -2,7 +2,7 @@
 Contributors: Tommi Alajoki
 Tags: newsletter, events, multilingual, gutenberg, shortcode
 Requires at least: 6.4
-Tested up to: 6.8
+Tested up to: 7.1
 Requires PHP: 8.5
 Stable tag: 0.4.0
 License: GPLv2 or later
@@ -111,6 +111,10 @@ The text falls back to the next language in the order set under Settings → Lan
 4. Email compose screen with language and formatting controls.
 
 == Changelog ==
+
+= 0.4.1 =
+* Tested with WordPress 6.4 through 7.1.
+* Development: `make test-matrix` runs the test suite on every WordPress version from 6.4 to 7.1.
 
 = 0.4.0 =
 * Changed: The plain/visual editor choice is now a "Visual editor" switch in the Content box on the event and issue edit screens. It switches instantly without losing unsaved text and is remembered for each user. The site-wide option on Settings → General is gone; users who haven't used the switch yet start with the site's previous choice.
