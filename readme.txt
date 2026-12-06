@@ -4,7 +4,7 @@ Tags: newsletter, events, multilingual, gutenberg, shortcode
 Requires at least: 6.4
 Tested up to: 6.8
 Requires PHP: 8.5
-Stable tag: 0.3.1
+Stable tag: 0.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -112,11 +112,11 @@ The text falls back to the next language in the order set under Settings → Lan
 
 == Changelog ==
 
-= 0.3.2 =
+= 0.4.0 =
 * Changed: The plain/visual editor choice is now a "Visual editor" switch in the Content box on the event and issue edit screens. It switches instantly without losing unsaved text and is remembered for each user. The site-wide option on Settings → General is gone; users who haven't used the switch yet start with the site's previous choice.
 * Added: Image attachments are shown as a picture inside the event instead of a file link, on the website and in HTML emails. A Picture size option in Event details (Small, Medium, Large, Full width, or Show as a link) controls how large it is; existing image attachments show at Medium. Plain-text emails keep the file link.
 * Added: Event attachments are sent as files with the newsletter email and the test email. The compose screen lists them with their total size and warns when the email gets large. Turning off "Show attachments" also stops attaching them.
-* Added: Updates from GitHub releases. New versions appear under Dashboard → Updates and on the Plugins screen like any other plugin update, "View details" shows the changelog, and "Enable auto-updates" works. Sites on 0.3.1 or older need to install 0.3.2 by hand once.
+* Added: Updates from GitHub releases. New versions appear under Dashboard → Updates and on the Plugins screen like any other plugin update, "View details" shows the changelog, and "Enable auto-updates" works. Sites on 0.3.1 or older need to install 0.4.0 by hand once.
 * Added: Events slide open and closed on the website. Visitors who have reduced motion turned on still get the instant toggle.
 
 = 0.3.1 =
