@@ -72,6 +72,10 @@ class Admin_Assets {
 				'copied'     => __( 'Copied', 'newsletter-wp-plugin' ),
 				'copyFailed' => __( 'Copy failed. Select the text and copy it manually.', 'newsletter-wp-plugin' ),
 				'downloadFailed' => __( 'Download failed.', 'newsletter-wp-plugin' ),
+				'previewUpdating' => __( 'Updating preview…', 'newsletter-wp-plugin' ),
+				'previewUpdated'  => __( 'Preview updated. Changes are saved when you send, send a test or save.', 'newsletter-wp-plugin' ),
+				'previewFailed'   => __( 'Could not update the preview.', 'newsletter-wp-plugin' ),
+				'mailNoticeNonce' => wp_create_nonce( Mail_Status::NONCE ),
 			)
 		);
 	}

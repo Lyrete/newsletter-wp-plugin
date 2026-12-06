@@ -292,12 +292,16 @@ class Email_Sender {
 		}
 
 		if ( ! $sent ) {
+			$reason  = is_wp_error( $failed ) ? trim( $failed->get_error_message() ) : '';
 			$message = __( 'WordPress could not send the email.', 'newsletter-wp-plugin' );
-			if ( is_wp_error( $failed ) && '' !== $failed->get_error_message() ) {
-				$message .= ' ' . $failed->get_error_message();
+			if ( '' !== $reason ) {
+				$message .= ' ' . $reason;
 			}
+			Mail_Status::record_failure( '' !== $reason ? $reason : $message );
 			return self::result( false, $message );
 		}
+
+		Mail_Status::record_success();
 
 		return self::result(
 			true,

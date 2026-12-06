@@ -56,6 +56,7 @@ class Plugin {
 		Admin_Events::init();
 		Admin_Issues::init();
 		Admin_Email::init();
+		Mail_Status::init();
 		Shortcode::init();
 		Block::init();
 

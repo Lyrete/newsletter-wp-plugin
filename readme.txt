@@ -115,6 +115,10 @@ The text falls back to the next language in the order set under Settings → Lan
 = 0.4.4 =
 * Changed: Pictures in HTML emails are embedded in the email instead of loaded from the website, so they show even when the mail client blocks remote images. They are no longer also sent as a separate attachment. Plain-text emails still attach the file.
 * Added: HTML emails include the plain-text version too, for mail clients that do not show HTML.
+* Changed: The email preview on the compose screen updates as you edit the form; there is no need to save first. "Save and preview" is now "Save".
+* Changed: The test email address defaults to your own address instead of the site admin's.
+* Changed: The compose screen shows the email as it will look, with the settings and the preview side by side on wide screens. The HTML code is under "HTML source".
+* Changed: The mail setup notice only appears when no mail plugin is detected, and can be dismissed. If sending fails, an error notice with the reason appears until it is dismissed or a later email is sent.
 
 = 0.4.3 =
 * Added: Temporary Settings → Advanced → "Legacy events" import. Upload the old system's legacy-events.jsonl, review the events in a dialog and import the selected ones. Events imported earlier are recognised and skipped. This will be removed once the old events are moved.

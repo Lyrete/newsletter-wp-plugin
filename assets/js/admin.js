@@ -239,6 +239,7 @@
 
 		$items.find( '.nlwp-primary-badge' ).prop( 'hidden', true );
 		$first.find( '.nlwp-primary-badge' ).prop( 'hidden', false );
+		$list.trigger( 'nlwp:reordered' );
 	}
 
 	$( function () {
@@ -310,6 +311,71 @@
 		if ( dialog ) {
 			dialog.close();
 		}
+	} );
+
+	// Mail setup notice: remember the dismissal for this user.
+	$( document ).on( 'click', '.nlwp-mail-notice .notice-dismiss', function () {
+		if ( window.ajaxurl && strings.mailNoticeNonce ) {
+			$.post( window.ajaxurl, { action: 'nlwp_dismiss_mail_notice', _wpnonce: strings.mailNoticeNonce } );
+		}
+	} );
+
+	// Email compose screen: refresh the previews from the unsaved form.
+	$( function () {
+		var $form = $( '.nlwp-email-form' );
+		if ( ! $form.length || ! window.ajaxurl || ! window.FormData ) {
+			return;
+		}
+
+		var $status = $( '.nlwp-preview-status' );
+		var timer = null;
+		var latest = 0;
+
+		function refresh() {
+			var request = ++latest;
+			var data = new FormData( $form.get( 0 ) );
+			data.set( 'action', 'nlwp_email_preview' );
+			$status.text( strings.previewUpdating || '' );
+
+			$.ajax( {
+				url: window.ajaxurl,
+				method: 'POST',
+				data: data,
+				processData: false,
+				contentType: false,
+				dataType: 'json'
+			} ).done( function ( response ) {
+				if ( request !== latest ) {
+					return;
+				}
+				if ( ! response || ! response.success ) {
+					$status.text( ( response && response.data && response.data.message ) || strings.previewFailed || '' );
+					return;
+				}
+				$( '#nlwp-preview-plain' ).val( response.data.plain );
+				$( '#nlwp-preview-html' ).val( response.data.html );
+				$( '.nlwp-preview-frame' ).attr( 'srcdoc', response.data.document );
+				$( '.nlwp-preview-subject' ).text( response.data.subject );
+				$form.find( '.nlwp-attachments-row' ).replaceWith( response.data.attachments );
+				$status.text( strings.previewUpdated || '' );
+			} ).fail( function () {
+				if ( request === latest ) {
+					$status.text( strings.previewFailed || '' );
+				}
+			} );
+		}
+
+		function schedule( event ) {
+			var name = event && event.target ? event.target.name : '';
+			if ( 'recipients' === name || 'test_email' === name ) {
+				return;
+			}
+			clearTimeout( timer );
+			timer = setTimeout( refresh, 400 );
+		}
+
+		$form.on( 'input change', schedule );
+		$form.on( 'nlwp:reordered', '.nlwp-language-order', schedule );
 	} );
 
 	// TEMPORARY: legacy event import preview (Settings → Advanced).

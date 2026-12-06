@@ -92,7 +92,7 @@ class EmailSenderTest extends EmailTestCase {
 		Admin_Email::render();
 		$html = (string) ob_get_clean();
 
-		foreach ( array( 'nlwp-email-form', 'nlwp-send-email', 'one@example.test', 'nlwp-preview-plain', 'nlwp-preview-html', 'nlwp-copy', 'nlwp-download', 'wp_mail()' ) as $text ) {
+		foreach ( array( 'nlwp-email-form', 'nlwp-send-email', 'one@example.test', 'nlwp-preview-plain', 'nlwp-preview-html', 'nlwp-copy', 'nlwp-download' ) as $text ) {
 			$this->assertStringContainsString( $text, $html );
 		}
 		$this->assertStringContainsString( 'page=' . Admin_Email::PAGE, Admin_Email::url( $this->issue_id ) );

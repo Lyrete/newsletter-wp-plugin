@@ -526,7 +526,7 @@ class Settings_Page {
 		$email      = $settings['email'];
 		$formatting = Email_Renderer::settings_formatting( $settings );
 
-		echo '<div class="notice notice-info inline nlwp-smtp-notice"><p>' . esc_html__( 'Email is sent with the WordPress wp_mail() function. Install and configure an SMTP or email delivery plugin for reliable sending. Newsletter Publisher does not configure mail transport.', 'newsletter-wp-plugin' ) . '</p></div>';
+		echo Mail_Status::notice(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 
 		echo '<h2>' . esc_html__( 'Delivery', 'newsletter-wp-plugin' ) . '</h2>';
 		echo '<table class="form-table nlwp-compact-table" role="presentation"><tbody>';

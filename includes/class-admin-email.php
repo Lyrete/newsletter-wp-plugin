@@ -28,6 +28,7 @@ class Admin_Email {
 	public static function init(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_post_nlwp_send_email', array( __CLASS__, 'handle' ) );
+		add_action( 'wp_ajax_nlwp_email_preview', array( __CLASS__, 'ajax_preview' ) );
 		add_action( 'add_meta_boxes', array( __CLASS__, 'add_meta_boxes' ) );
 		add_filter( 'post_row_actions', array( __CLASS__, 'row_actions' ), 10, 2 );
 	}
@@ -105,7 +106,7 @@ class Admin_Email {
 	 * @return void
 	 */
 	private static function render_list(): void {
-		echo self::smtp_notice(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo Mail_Status::notice(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 
 		$issues = get_posts(
 			array(
@@ -158,7 +159,7 @@ class Admin_Email {
 	 * @return void
 	 */
 	private static function attachments_row( array $files, array $images = array() ): void {
-		echo '<tr><th scope="row">' . esc_html__( 'Attachments', 'newsletter-wp-plugin' ) . '</th><td>';
+		echo '<tr class="nlwp-attachments-row"><th scope="row">' . esc_html__( 'Attachments', 'newsletter-wp-plugin' ) . '</th><td>';
 
 		if ( empty( $files ) && empty( $images ) ) {
 			echo '<p class="description">' . esc_html__( 'None. Files attached to the events in this issue are sent with the email.', 'newsletter-wp-plugin' ) . '</p>';
@@ -218,12 +219,14 @@ class Admin_Email {
 		echo '<p><a href="' . esc_url( self::url() ) . '">&larr; ' . esc_html__( 'All issues', 'newsletter-wp-plugin' ) . '</a></p>';
 		echo '<h2>' . esc_html( get_the_title( $issue ) ) . '</h2>';
 
-		echo self::smtp_notice(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo Mail_Status::notice(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 
 		echo '<p class="description">';
 		echo esc_html__( 'The compose form saves the email settings and sends from the same values, so the sent email matches this preview. Plain text and minimal HTML are always generated.', 'newsletter-wp-plugin' );
 		echo '</p>';
 
+		// Settings and preview side by side when there is room (admin.css).
+		echo '<div class="nlwp-compose"><div class="nlwp-compose-grid"><div class="nlwp-compose-settings">';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="nlwp-email-form">';
 		echo '<input type="hidden" name="action" value="nlwp_send_email">';
 		echo '<input type="hidden" name="issue_id" value="' . esc_attr( (string) $issue->ID ) . '">';
@@ -280,23 +283,33 @@ class Admin_Email {
 
 		echo '<p class="submit">';
 		echo '<button type="submit" class="button button-primary nlwp-send-email" name="nlwp_email_action" value="send">' . esc_html__( 'Send email', 'newsletter-wp-plugin' ) . '</button> ';
-		echo '<button type="submit" class="button" name="nlwp_email_action" value="preview">' . esc_html__( 'Save and preview', 'newsletter-wp-plugin' ) . '</button>';
+		echo '<button type="submit" class="button" name="nlwp_email_action" value="preview">' . esc_html__( 'Save', 'newsletter-wp-plugin' ) . '</button>';
 		echo '</p>';
 
 		echo '<h2>' . esc_html__( 'Send a test', 'newsletter-wp-plugin' ) . '</h2>';
 		echo '<p>';
-		echo '<input type="email" class="regular-text" name="test_email" value="' . esc_attr( (string) get_option( 'admin_email', '' ) ) . '" aria-label="' . esc_attr__( 'Test email address', 'newsletter-wp-plugin' ) . '"> ';
+		echo '<input type="email" class="regular-text" name="test_email" value="' . esc_attr( self::test_address() ) . '" aria-label="' . esc_attr__( 'Test email address', 'newsletter-wp-plugin' ) . '"> ';
 		echo '<button type="submit" class="button" name="nlwp_email_action" value="test">' . esc_html__( 'Send test', 'newsletter-wp-plugin' ) . '</button>';
 		echo '</p>';
 
 		echo '</form>';
+		echo '</div><div class="nlwp-compose-preview">';
 
 		echo '<h2>' . esc_html__( 'Preview and export', 'newsletter-wp-plugin' ) . '</h2>';
-		echo '<p class="description">' . esc_html__( 'The preview uses the saved email settings. Choose Save and preview after changing the form.', 'newsletter-wp-plugin' ) . '</p>';
-		echo '<p><strong>' . esc_html__( 'Subject:', 'newsletter-wp-plugin' ) . '</strong> ' . esc_html( $plain['subject'] ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'The preview updates as you edit the form.', 'newsletter-wp-plugin' ) . ' <span class="nlwp-preview-status" role="status" aria-live="polite"></span></p>';
+		echo '<p><strong>' . esc_html__( 'Subject:', 'newsletter-wp-plugin' ) . '</strong> <span class="nlwp-preview-subject">' . esc_html( $plain['subject'] ) . '</span></p>';
+
+		echo '<details class="nlwp-email-preview" open>';
+		echo '<summary>' . esc_html__( 'Email', 'newsletter-wp-plugin' ) . '</summary>';
+		// Sandboxed without scripts or same-origin access: the email cannot
+		// run code or reach the admin page.
+		echo '<div class="nlwp-preview-frame-wrap">';
+		echo '<iframe class="nlwp-preview-frame" title="' . esc_attr__( 'Email preview', 'newsletter-wp-plugin' ) . '" sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc="' . esc_attr( self::preview_document( 'html' === $format ? $html['body'] : $plain['body'], $format ) ) . '"></iframe>';
+		echo '</div>';
+		echo '</details>';
 
 		$plain_target = 'nlwp-preview-plain';
-		echo '<details class="nlwp-email-preview" open>';
+		echo '<details class="nlwp-email-preview"' . ( 'html' === $format ? '' : ' open' ) . '>';
 		echo '<summary>' . esc_html__( 'Plain text', 'newsletter-wp-plugin' ) . '</summary>';
 		echo '<textarea id="' . esc_attr( $plain_target ) . '" class="large-text code nlwp-preview-text" rows="18" readonly>' . esc_textarea( $plain['body'] ) . '</textarea>';
 		echo '<p>';
@@ -307,7 +320,7 @@ class Admin_Email {
 
 		$html_target = 'nlwp-preview-html';
 		echo '<details class="nlwp-email-preview">';
-		echo '<summary>' . esc_html__( 'Minimal HTML', 'newsletter-wp-plugin' ) . '</summary>';
+		echo '<summary>' . esc_html__( 'HTML source', 'newsletter-wp-plugin' ) . '</summary>';
 		echo '<textarea id="' . esc_attr( $html_target ) . '" class="large-text code nlwp-preview-text" rows="18" readonly>' . esc_textarea( $html['body'] ) . '</textarea>';
 		echo '<p>';
 		echo '<button type="button" class="button nlwp-copy" data-target="#' . esc_attr( $html_target ) . '">' . esc_html__( 'Copy HTML', 'newsletter-wp-plugin' ) . '</button> ';
@@ -325,6 +338,25 @@ class Admin_Email {
 			)
 		);
 		echo '</p>';
+		echo '</div></div></div>';
+	}
+
+	/**
+	 * The email as a reader sees it, as a document for the preview frame.
+	 * Only the preview gets this wrapper; the email body is sent as is.
+	 *
+	 * @param string $body   Email body.
+	 * @param string $format html or plain.
+	 * @return string
+	 */
+	public static function preview_document( string $body, string $format ): string {
+		$content = 'html' === $format ? $body : '<pre>' . esc_html( $body ) . '</pre>';
+
+		return '<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><style>'
+			. 'body{margin:16px;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1d2327;background:#fff;overflow-wrap:anywhere}'
+			. 'img{max-width:100%;height:auto}a{color:#2271b1}hr{border:0;border-top:1px solid #dcdcde;margin:1.25em 0}'
+			. 'pre{margin:0;white-space:pre-wrap;font:14px/1.5 Consolas,Monaco,monospace}'
+			. '</style></head><body>' . $content . '</body></html>';
 	}
 
 	/**
@@ -344,22 +376,13 @@ class Admin_Email {
 			wp_die( esc_html__( 'You are not allowed to edit this issue.', 'newsletter-wp-plugin' ) );
 		}
 
-		$settings   = Settings::get_settings();
-		$formatting = isset( $_POST['formatting'] ) && is_array( $_POST['formatting'] )
-			? Email_Renderer::sanitize_formatting( wp_unslash( $_POST['formatting'] ), $settings )
-			: Email_Renderer::sanitize_formatting( array(), $settings );
-
-		update_post_meta( $issue_id, Email_Renderer::META_FORMATTING, wp_slash( $formatting ) );
 		update_post_meta( $issue_id, '_nlwp_email_recipients', sanitize_textarea_field( wp_unslash( (string) ( $_POST['recipients'] ?? '' ) ) ) );
-		update_post_meta( $issue_id, '_nlwp_email_subject', sanitize_text_field( wp_unslash( (string) ( $_POST['subject'] ?? '' ) ) ) );
 
-		foreach ( array( 'header', 'footer' ) as $part ) {
-			if ( ! empty( $_POST[ $part . '_override' ] ) ) {
-				update_post_meta( $issue_id, '_nlwp_email_' . $part . '_override', '1' );
-				update_post_meta( $issue_id, '_nlwp_email_' . $part, wp_slash( wp_kses_post( wp_unslash( (string) ( $_POST[ $part ] ?? '' ) ) ) ) );
+		foreach ( self::posted_meta( wp_unslash( $_POST ), Settings::get_settings() ) as $key => $value ) {
+			if ( null === $value ) {
+				delete_post_meta( $issue_id, $key );
 			} else {
-				delete_post_meta( $issue_id, '_nlwp_email_' . $part . '_override' );
-				delete_post_meta( $issue_id, '_nlwp_email_' . $part );
+				update_post_meta( $issue_id, $key, wp_slash( $value ) );
 			}
 		}
 
@@ -380,6 +403,88 @@ class Admin_Email {
 
 		wp_safe_redirect( self::url( $issue_id ) );
 		exit;
+	}
+
+	/**
+	 * Issue meta the compose form saves, from unslashed form values. The
+	 * live preview renders with the same values without saving them.
+	 *
+	 * @param array $post     Unslashed form values.
+	 * @param array $settings Settings.
+	 * @return array<string,mixed> Meta key => value; null means delete.
+	 */
+	public static function posted_meta( array $post, array $settings ): array {
+		$formatting = isset( $post['formatting'] ) && is_array( $post['formatting'] ) ? $post['formatting'] : array();
+
+		$meta = array(
+			Email_Renderer::META_FORMATTING => Email_Renderer::sanitize_formatting( $formatting, $settings ),
+			'_nlwp_email_subject'           => sanitize_text_field( (string) ( $post['subject'] ?? '' ) ),
+		);
+
+		foreach ( array( 'header', 'footer' ) as $part ) {
+			$override = ! empty( $post[ $part . '_override' ] );
+
+			$meta[ '_nlwp_email_' . $part . '_override' ] = $override ? '1' : null;
+			$meta[ '_nlwp_email_' . $part ]               = $override ? wp_kses_post( (string) ( $post[ $part ] ?? '' ) ) : null;
+		}
+
+		return $meta;
+	}
+
+	/**
+	 * Live preview: render the email from the unsaved form.
+	 *
+	 * @return void
+	 */
+	public static function ajax_preview(): void {
+		$issue_id = isset( $_POST['issue_id'] ) ? absint( $_POST['issue_id'] ) : 0;
+
+		if ( ! check_ajax_referer( self::NONCE . '_' . $issue_id, '_wpnonce', false ) ) {
+			wp_send_json_error( array( 'message' => __( 'The page has expired. Reload it to continue.', 'newsletter-wp-plugin' ) ), 403 );
+		}
+		if ( ! $issue_id || Post_Types::ISSUE !== get_post_type( $issue_id ) || ! current_user_can( 'edit_post', $issue_id ) ) {
+			wp_send_json_error( array( 'message' => __( 'You are not allowed to edit this issue.', 'newsletter-wp-plugin' ) ), 403 );
+		}
+
+		$settings = Settings::get_settings();
+		$meta     = self::posted_meta( wp_unslash( $_POST ), $settings );
+
+		// Answer the form's meta keys from the form for this render only.
+		$draft = static function ( $value, $object_id, $meta_key ) use ( $issue_id, $meta ) {
+			if ( (int) $object_id !== $issue_id || ! array_key_exists( (string) $meta_key, $meta ) ) {
+				return $value;
+			}
+			return array( $meta[ $meta_key ] ?? '' );
+		};
+
+		add_filter( 'get_post_metadata', $draft, 10, 3 );
+		$plain = Email_Renderer::message( $issue_id, 'plain', $settings );
+		$html  = Email_Renderer::message( $issue_id, 'html', $settings );
+		$sent  = 'html' === Email_Renderer::format( $settings ) ? $html : $plain;
+		ob_start();
+		self::attachments_row( $sent['attachments'], array_values( $sent['images'] ) );
+		$attachments = (string) ob_get_clean();
+		remove_filter( 'get_post_metadata', $draft, 10 );
+
+		wp_send_json_success(
+			array(
+				'subject'     => $plain['subject'],
+				'plain'       => $plain['body'],
+				'html'        => $html['body'],
+				'document'    => self::preview_document( $sent['body'], $sent['format'] ),
+				'attachments' => $attachments,
+			)
+		);
+	}
+
+	/**
+	 * Suggested test address: the current user's, else the site admin's.
+	 *
+	 * @return string
+	 */
+	public static function test_address(): string {
+		$email = (string) wp_get_current_user()->user_email;
+		return '' !== $email ? $email : (string) get_option( 'admin_email', '' );
 	}
 
 	/**
@@ -449,14 +554,6 @@ class Admin_Email {
 		return $actions;
 	}
 
-	/**
-	 * External mail transport notice.
-	 *
-	 * @return string
-	 */
-	public static function smtp_notice(): string {
-		return '<div class="notice notice-info inline nlwp-smtp-notice"><p>' . esc_html__( 'Email is sent with the WordPress wp_mail() function. Install and configure an SMTP or email delivery plugin for reliable sending. Newsletter Publisher does not configure mail transport.', 'newsletter-wp-plugin' ) . '</p></div>';
-	}
 
 	/**
 	 * Store a notice for the current user.

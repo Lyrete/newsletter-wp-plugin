@@ -47,6 +47,8 @@ if ( ! is_wp_error( $nlwp_terms ) ) {
 }
 
 delete_option( 'nlwp_settings' );
+delete_option( 'nlwp_mail_failure' );
+delete_metadata( 'user', 0, 'nlwp_mail_notice_dismissed', '', true );
 
 global $wpdb;
 

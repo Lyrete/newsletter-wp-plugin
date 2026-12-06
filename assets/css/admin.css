@@ -235,6 +235,65 @@
 	font-weight: 600;
 }
 
+/*
+ * Browsers do not resize iframes themselves, so the wrapper is the
+ * resizable box. The strip below the frame holds the drag handle.
+ */
+.nlwp-email .nlwp-preview-frame-wrap {
+	box-sizing: border-box;
+	height: min(50vh, 480px);
+	min-height: 16rem;
+	margin-top: 0.75rem;
+	padding-bottom: 14px;
+	overflow: hidden;
+	resize: vertical;
+	background: #f6f7f7;
+	border: 1px solid #dcdcde;
+}
+
+.nlwp-email .nlwp-preview-frame {
+	display: block;
+	width: 100%;
+	height: 100%;
+	background: #fff;
+	border: 0;
+	border-bottom: 1px solid #dcdcde;
+}
+
+/* Compose screen: settings and preview side by side when there is room. */
+.nlwp-email .nlwp-compose {
+	container-type: inline-size;
+}
+
+@container (min-width: 1200px) {
+	.nlwp-email .nlwp-compose-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 1.5rem;
+		align-items: start;
+	}
+
+	.nlwp-email .nlwp-compose-grid .nlwp-email-form {
+		max-width: none;
+		margin-bottom: 0;
+	}
+
+	.nlwp-email .nlwp-compose-preview {
+		position: sticky;
+		top: 46px;
+		max-height: calc(100vh - 62px);
+		overflow: auto;
+	}
+
+	.nlwp-email .nlwp-compose-preview > h2:first-child {
+		margin-top: 0;
+	}
+
+	.nlwp-email .nlwp-compose-preview .nlwp-preview-frame-wrap {
+		height: min(60vh, 600px);
+	}
+}
+
 .nlwp-email .nlwp-preview-text {
 	width: 100%;
 	margin-top: 0.75rem;

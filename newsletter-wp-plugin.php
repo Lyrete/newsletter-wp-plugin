@@ -39,6 +39,7 @@ require_once NLWP_DIR . 'includes/class-admin-issues.php';
 require_once NLWP_DIR . 'includes/class-renderer.php';
 require_once NLWP_DIR . 'includes/class-email-renderer.php';
 require_once NLWP_DIR . 'includes/class-email-sender.php';
+require_once NLWP_DIR . 'includes/class-mail-status.php';
 require_once NLWP_DIR . 'includes/class-admin-email.php';
 require_once NLWP_DIR . 'includes/class-shortcode.php';
 require_once NLWP_DIR . 'includes/class-block.php';
