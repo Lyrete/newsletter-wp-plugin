@@ -121,8 +121,10 @@ class Meta {
 				},
 			),
 			'_nlwp_email_header'          => array(
-				'type'              => 'string',
-				'sanitize_callback' => 'wp_kses_post',
+				'type'              => 'array',
+				'sanitize_callback' => static function ( $value ) {
+					return Email_Renderer::sanitize_header( $value );
+				},
 			),
 			'_nlwp_email_footer'          => array(
 				'type'              => 'string',

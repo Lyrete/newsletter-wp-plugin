@@ -17,6 +17,11 @@ class Email_Renderer {
 	const META_FORMATTING = '_nlwp_email_formatting';
 
 	/**
+	 * Widest picture in an email, in pixels.
+	 */
+	const MAX_IMAGE_WIDTH = 600;
+
+	/**
 	 * Default per-issue email formatting.
 	 *
 	 * @return array
@@ -255,8 +260,8 @@ class Email_Renderer {
 			);
 		}
 
-		$header = self::branding( $issue_id, 'header', $format, $settings );
-		$footer = self::branding( $issue_id, 'footer', $format, $settings );
+		$header = 'html' === $format ? self::header_html( self::header_source( $issue_id, $settings ), $images ) : '';
+		$footer = self::footer( $issue_id, $format, $settings );
 		$title  = self::compose_title_items( $title_items, $formatting, $format );
 		$intro  = self::compose_description_items( $intro_items, $formatting, $format );
 
@@ -432,7 +437,7 @@ class Email_Renderer {
 		}
 
 		$max   = (int) $image['max_width'];
-		$width = min( $max ? $max : 600, 600 );
+		$width = min( $max ? $max : self::MAX_IMAGE_WIDTH, self::MAX_IMAGE_WIDTH );
 		if ( (int) $image['width'] > 0 ) {
 			$width = min( $width, (int) $image['width'] );
 		}
@@ -495,35 +500,265 @@ class Email_Renderer {
 	}
 
 	/**
-	 * Raw branding HTML for an issue: the per-issue override when enabled,
-	 * otherwise the global setting. An empty override removes it.
+	 * Empty branding header.
 	 *
-	 * @param int    $issue_id Issue ID.
-	 * @param string $part     header or footer.
-	 * @param array  $settings Settings.
-	 * @return string
+	 * @return array
 	 */
-	public static function branding_source( int $issue_id, string $part, array $settings ): string {
-		$part = 'footer' === $part ? 'footer' : 'header';
-
-		if ( '1' === (string) get_post_meta( $issue_id, '_nlwp_email_' . $part . '_override', true ) ) {
-			return (string) get_post_meta( $issue_id, '_nlwp_email_' . $part, true );
-		}
-
-		return (string) ( $settings['email'][ $part ] ?? '' );
+	public static function default_header(): array {
+		return array(
+			'image_id'    => 0,
+			'image_width' => 0,
+			'image_align' => 'center',
+			'layout'      => 'stacked',
+			'text'        => '',
+			'background'  => '',
+			'text_color'  => '',
+		);
 	}
 
 	/**
-	 * Branding header or footer rendered for a format.
+	 * Preset header image widths: key => pixels.
+	 *
+	 * @return array<string,int>
+	 */
+	public static function header_width_presets(): array {
+		return array(
+			'small'  => 120,
+			'medium' => 200,
+			'large'  => 300,
+			'full'   => self::MAX_IMAGE_WIDTH,
+		);
+	}
+
+	/**
+	 * Sanitize a branding header. A string is the old raw-HTML header and
+	 * becomes its text.
+	 *
+	 * The form posts image_width_preset (auto, a preset key or custom) next
+	 * to image_width; only the resulting width is kept.
+	 *
+	 * @param mixed $value Raw header.
+	 * @return array
+	 */
+	public static function sanitize_header( $value ): array {
+		if ( is_string( $value ) ) {
+			$value = array( 'text' => $value );
+		}
+		$value    = is_array( $value ) ? $value : array();
+		$defaults = self::default_header();
+
+		$width   = absint( $value['image_width'] ?? 0 );
+		$preset  = sanitize_key( (string) ( $value['image_width_preset'] ?? 'custom' ) );
+		$presets = self::header_width_presets();
+		if ( isset( $presets[ $preset ] ) ) {
+			$width = $presets[ $preset ];
+		} elseif ( 'auto' === $preset ) {
+			$width = 0;
+		}
+
+		$align  = sanitize_key( (string) ( $value['image_align'] ?? '' ) );
+		$layout = sanitize_key( (string) ( $value['layout'] ?? '' ) );
+
+		return array(
+			'image_id'    => absint( $value['image_id'] ?? 0 ),
+			// 0 means the picture's own width, up to the email maximum.
+			'image_width' => $width ? max( 20, min( $width, self::MAX_IMAGE_WIDTH ) ) : 0,
+			'image_align' => in_array( $align, array( 'left', 'center', 'right' ), true ) ? $align : $defaults['image_align'],
+			'layout'      => in_array( $layout, array( 'stacked', 'side' ), true ) ? $layout : $defaults['layout'],
+			'text'        => trim( wp_kses_post( (string) ( $value['text'] ?? '' ) ) ),
+			'background'  => (string) sanitize_hex_color( (string) ( $value['background'] ?? '' ) ),
+			'text_color'  => (string) sanitize_hex_color( (string) ( $value['text_color'] ?? '' ) ),
+		);
+	}
+
+	/**
+	 * Preset key matching a header image width: auto, a preset or custom.
+	 *
+	 * @param int $width Width in pixels; 0 is auto.
+	 * @return string
+	 */
+	public static function header_width_preset( int $width ): string {
+		if ( 0 === $width ) {
+			return 'auto';
+		}
+		$key = array_search( $width, self::header_width_presets(), true );
+		return false !== $key ? (string) $key : 'custom';
+	}
+
+	/**
+	 * Branding header for an issue: the per-issue override when enabled,
+	 * otherwise the global setting. An empty override removes it.
+	 *
+	 * @param int   $issue_id Issue ID.
+	 * @param array $settings Settings.
+	 * @return array
+	 */
+	public static function header_source( int $issue_id, array $settings ): array {
+		if ( '1' === (string) get_post_meta( $issue_id, '_nlwp_email_header_override', true ) ) {
+			return self::sanitize_header( get_post_meta( $issue_id, '_nlwp_email_header', true ) );
+		}
+
+		return self::sanitize_header( $settings['email']['header'] ?? array() );
+	}
+
+	/**
+	 * Branding header as an email-safe HTML band. HTML emails only.
+	 *
+	 * Built from tables and inline styles, which email clients render
+	 * alike. The position aligns the image and the text together; the
+	 * text goes below the image or beside it (wrapping below when narrow).
+	 *
+	 * @param array $header Header (see sanitize_header()).
+	 * @param array $images Pictures to embed: image URL => file. The header image is added.
+	 * @return string Empty when there is no image or text.
+	 */
+	public static function header_html( array $header, array &$images = array() ): string {
+		$header = self::sanitize_header( $header );
+		$align  = $header['image_align'];
+		$image  = '';
+		$width  = 0;
+		$text   = '';
+
+		if ( $header['image_id'] && wp_attachment_is_image( $header['image_id'] ) ) {
+			$src = wp_get_attachment_image_src( $header['image_id'], 'large' );
+			if ( is_array( $src ) && ! empty( $src[0] ) ) {
+				$width = $header['image_width'];
+				if ( ! $width ) {
+					$width = (int) $src[1] > 0 ? min( (int) $src[1], self::MAX_IMAGE_WIDTH ) : self::MAX_IMAGE_WIDTH;
+				}
+				$alt    = (string) get_post_meta( $header['image_id'], '_wp_attachment_image_alt', true );
+				$margin = array(
+					'left'   => '0',
+					'center' => '0 auto',
+					'right'  => '0 0 0 auto',
+				);
+
+				$image = '<img src="' . esc_url( (string) $src[0] ) . '" alt="' . esc_attr( $alt ) . '" width="' . $width . '" style="display:block;margin:' . $margin[ $align ] . ';width:' . $width . 'px;max-width:100%;height:auto;border:0">';
+
+				$file = self::image_file( $header['image_id'] );
+				if ( '' !== $file ) {
+					$images[ (string) $src[0] ] = $file;
+				}
+			}
+		}
+
+		if ( '' !== $header['text'] ) {
+			$text = wpautop( $header['text'] );
+			if ( '' !== $header['text_color'] ) {
+				// Email clients colour links on their own unless told otherwise.
+				$color = $header['text_color'];
+				$text  = (string) preg_replace_callback(
+					'/<a\b(?![^>]*\bstyle=)/i',
+					static function ( array $m ) use ( $color ): string {
+						return $m[0] . ' style="color:' . $color . '"';
+					},
+					$text
+				);
+			}
+		}
+
+		if ( '' === $image && '' === $text ) {
+			return '';
+		}
+
+		$cell  = array();
+		$attrs = '';
+		if ( '' !== $header['background'] ) {
+			$attrs  = ' bgcolor="' . esc_attr( $header['background'] ) . '"';
+			$cell[] = 'padding:16px';
+			$cell[] = 'background-color:' . $header['background'];
+		} else {
+			$cell[] = 'padding:0 0 16px';
+		}
+		if ( '' !== $header['text_color'] ) {
+			$cell[] = 'color:' . $header['text_color'];
+		}
+
+		if ( '' !== $image && '' !== $text && 'side' === $header['layout'] ) {
+			$content = self::header_side_by_side( $image, $width, $text, $align, '' !== $header['background'] );
+		} else {
+			$content = $image;
+			if ( '' !== $text ) {
+				$content .= '<div' . ( '' !== $image ? ' style="margin-top:12px"' : '' ) . '>' . $text . '</div>';
+			}
+		}
+		$cell[] = 'text-align:' . $align;
+		$td     = '<td align="' . $align . '"' . $attrs;
+
+		return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>' . $td . ' style="' . esc_attr( implode( ';', $cell ) ) . '">'
+			. $content
+			. '</td></tr></table>';
+	}
+
+	/**
+	 * Image and text side by side as two inline blocks that wrap onto two
+	 * lines when the screen is too narrow, without media queries. Outlook
+	 * for Windows has no inline blocks, so it gets a two-cell table in
+	 * conditional comments instead.
+	 *
+	 * The pair is aligned as a whole; with the image on the right the text
+	 * comes first.
+	 *
+	 * @param string $image      Image tag.
+	 * @param int    $width      Image width in pixels.
+	 * @param string $text       Text HTML.
+	 * @param string $align      left, center or right.
+	 * @param bool   $background Whether the band has padding for a background.
+	 * @return string
+	 */
+	private static function header_side_by_side( string $image, int $width, string $text, string $align, bool $background ): string {
+		$gap = 16;
+		// Room left for the text beside the image in a 600px email.
+		$text_width = max( 150, self::MAX_IMAGE_WIDTH - ( $background ? 32 : 0 ) - $width - $gap );
+
+		// The gap goes on the side facing the other block, so a wrapped
+		// block still lines up with the edge it is aligned to.
+		$image_first = 'right' !== $align;
+		$image_pad   = $image_first ? 'padding-right:' . $gap . 'px' : 'padding-left:' . $gap . 'px';
+
+		$image_block = '<div style="display:inline-block;vertical-align:middle;max-width:100%;box-sizing:border-box;' . $image_pad . '">' . $image . '</div>';
+		$text_block  = '<div style="display:inline-block;vertical-align:middle;max-width:' . $text_width . 'px;text-align:' . $align . '">' . $text . '</div>';
+
+		$image_cell = '<td valign="middle" width="' . ( $width + $gap ) . '" style="' . $image_pad . '">';
+		$text_cell  = '<td valign="middle" width="' . $text_width . '">';
+
+		$blocks = $image_first
+			? array( $image_cell, $image_block, $text_cell, $text_block )
+			: array( $text_cell, $text_block, $image_cell, $image_block );
+
+		return '<!--[if mso]><table role="presentation" align="' . $align . '" cellpadding="0" cellspacing="0" border="0"><tr>' . $blocks[0] . '<![endif]-->'
+			. $blocks[1]
+			. '<!--[if mso]></td>' . $blocks[2] . '<![endif]-->'
+			. $blocks[3]
+			. '<!--[if mso]></td></tr></table><![endif]-->';
+	}
+
+	/**
+	 * Raw footer HTML for an issue: the per-issue override when enabled,
+	 * otherwise the global setting. An empty override removes it.
+	 *
+	 * @param int   $issue_id Issue ID.
+	 * @param array $settings Settings.
+	 * @return string
+	 */
+	public static function footer_source( int $issue_id, array $settings ): string {
+		if ( '1' === (string) get_post_meta( $issue_id, '_nlwp_email_footer_override', true ) ) {
+			return (string) get_post_meta( $issue_id, '_nlwp_email_footer', true );
+		}
+
+		return (string) ( $settings['email']['footer'] ?? '' );
+	}
+
+	/**
+	 * Branding footer rendered for a format.
 	 *
 	 * @param int    $issue_id Issue ID.
-	 * @param string $part     header or footer.
 	 * @param string $format   plain or html.
 	 * @param array  $settings Settings.
 	 * @return string
 	 */
-	private static function branding( int $issue_id, string $part, string $format, array $settings ): string {
-		$html = trim( wp_kses_post( self::branding_source( $issue_id, $part, $settings ) ) );
+	private static function footer( int $issue_id, string $format, array $settings ): string {
+		$html = trim( wp_kses_post( self::footer_source( $issue_id, $settings ) ) );
 		if ( '' === $html ) {
 			return '';
 		}

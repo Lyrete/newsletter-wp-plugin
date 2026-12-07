@@ -43,6 +43,9 @@ class Admin_Assets {
 		}
 
 		wp_enqueue_media();
+		// Branding header: visual text editor and colour pickers.
+		wp_enqueue_editor();
+		wp_enqueue_style( 'wp-color-picker' );
 
 		wp_enqueue_style(
 			'nlwp-admin',
@@ -54,7 +57,7 @@ class Admin_Assets {
 		wp_enqueue_script(
 			'nlwp-admin',
 			NLWP_URL . 'assets/js/admin.js',
-			array( 'jquery', 'jquery-ui-sortable', 'utils' ),
+			array( 'jquery', 'jquery-ui-sortable', 'utils', 'wp-color-picker' ),
 			nlwp_asset_version( 'assets/js/admin.js' ),
 			true
 		);
@@ -75,6 +78,7 @@ class Admin_Assets {
 				'previewUpdating' => __( 'Updating preview…', 'newsletter-wp-plugin' ),
 				'previewUpdated'  => __( 'Preview updated. Changes are saved when you send, send a test or save.', 'newsletter-wp-plugin' ),
 				'previewFailed'   => __( 'Could not update the preview.', 'newsletter-wp-plugin' ),
+				'headerPreviewUpdating' => __( 'Updating…', 'newsletter-wp-plugin' ),
 				'mailNoticeNonce' => wp_create_nonce( Mail_Status::NONCE ),
 			)
 		);

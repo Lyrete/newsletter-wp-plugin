@@ -152,6 +152,112 @@ class Admin_Fields {
 	}
 
 	/**
+	 * Branding header fields: image, rich text and colours. The text area
+	 * becomes a visual editor and the colours colour pickers (admin.js).
+	 *
+	 * @param string $name   Field name prefix, for example header.
+	 * @param array  $header Header values (see Email_Renderer::sanitize_header()).
+	 * @return void
+	 */
+	public static function header_fields( string $name, array $header ): void {
+		$header = Email_Renderer::sanitize_header( $header );
+		$id     = self::id( $name );
+
+		echo '<div class="nlwp-header-fields">';
+
+		echo '<div class="nlwp-header-field">';
+		nlwp_admin_media_field( $name . '[image_id]', (int) $header['image_id'], __( 'Image', 'newsletter-wp-plugin' ) );
+		echo '</div>';
+
+		$preset  = Email_Renderer::header_width_preset( (int) $header['image_width'] );
+		$presets = array( 'auto' => __( 'Original size', 'newsletter-wp-plugin' ) );
+		foreach ( Email_Renderer::header_width_presets() as $key => $px ) {
+			$names = array(
+				'small'  => __( 'Small', 'newsletter-wp-plugin' ),
+				'medium' => __( 'Medium', 'newsletter-wp-plugin' ),
+				'large'  => __( 'Large', 'newsletter-wp-plugin' ),
+				'full'   => __( 'Full width', 'newsletter-wp-plugin' ),
+			);
+			/* translators: 1: size name, 2: width in pixels. */
+			$presets[ $key ] = sprintf( __( '%1$s (%2$d px)', 'newsletter-wp-plugin' ), $names[ $key ] ?? $key, $px );
+		}
+		$presets['custom'] = __( 'Custom…', 'newsletter-wp-plugin' );
+
+		echo '<div class="nlwp-header-field nlwp-header-layout">';
+
+		echo '<div class="nlwp-header-control"><label class="nlwp-field-label" for="' . esc_attr( $id . '-image-width-preset' ) . '">' . esc_html__( 'Image width', 'newsletter-wp-plugin' ) . '</label>';
+		self::select( $name . '[image_width_preset]', $id . '-image-width-preset', $presets, $preset, 'nlwp-width-preset' );
+		echo ' <span class="nlwp-width-custom"' . ( 'custom' === $preset ? '' : ' hidden' ) . '>';
+		echo '<input type="number" class="small-text" name="' . esc_attr( $name . '[image_width]' ) . '" value="' . esc_attr( $header['image_width'] ? (string) $header['image_width'] : '' ) . '" min="20" max="' . esc_attr( (string) Email_Renderer::MAX_IMAGE_WIDTH ) . '" step="1" aria-label="' . esc_attr__( 'Custom image width in pixels', 'newsletter-wp-plugin' ) . '"> px</span>';
+		echo '</div>';
+
+		echo '<div class="nlwp-header-control"><label class="nlwp-field-label" for="' . esc_attr( $id . '-image-align' ) . '">' . esc_html__( 'Position', 'newsletter-wp-plugin' ) . '</label>';
+		self::select(
+			$name . '[image_align]',
+			$id . '-image-align',
+			array(
+				'left'   => __( 'Left', 'newsletter-wp-plugin' ),
+				'center' => __( 'Center', 'newsletter-wp-plugin' ),
+				'right'  => __( 'Right', 'newsletter-wp-plugin' ),
+			),
+			$header['image_align']
+		);
+		echo '</div>';
+
+		echo '<div class="nlwp-header-control"><label class="nlwp-field-label" for="' . esc_attr( $id . '-layout' ) . '">' . esc_html__( 'Text placement', 'newsletter-wp-plugin' ) . '</label>';
+		self::select(
+			$name . '[layout]',
+			$id . '-layout',
+			array(
+				'stacked' => __( 'Below the image', 'newsletter-wp-plugin' ),
+				'side'    => __( 'Beside the image', 'newsletter-wp-plugin' ),
+			),
+			$header['layout']
+		);
+		echo '</div>';
+
+		echo '</div>';
+
+		echo '<div class="nlwp-header-field"><label class="nlwp-field-label" for="' . esc_attr( $id . '-text' ) . '">' . esc_html__( 'Text', 'newsletter-wp-plugin' ) . '</label>';
+		echo '<textarea id="' . esc_attr( $id . '-text' ) . '" class="large-text nlwp-rich-field" rows="4" name="' . esc_attr( $name . '[text]' ) . '">' . esc_textarea( $header['text'] ) . '</textarea>';
+		echo '</div>';
+
+		echo '<div class="nlwp-header-field nlwp-header-colors">';
+		foreach ( array(
+			'background' => __( 'Background colour', 'newsletter-wp-plugin' ),
+			'text_color' => __( 'Text colour', 'newsletter-wp-plugin' ),
+		) as $key => $label ) {
+			$field_id = $id . '-' . str_replace( '_', '-', $key );
+			echo '<div class="nlwp-color-control">';
+			echo '<label class="nlwp-field-label" for="' . esc_attr( $field_id ) . '">' . esc_html( $label ) . '</label>';
+			echo '<input type="text" id="' . esc_attr( $field_id ) . '" class="nlwp-color-field" data-label="' . esc_attr( $label ) . '" name="' . esc_attr( $name . '[' . $key . ']' ) . '" value="' . esc_attr( $header[ $key ] ) . '">';
+			echo '</div>';
+		}
+		echo '</div>';
+
+		echo '<p class="description">' . esc_html__( 'Shown at the top of HTML emails only. The position aligns the image and the text together. Text beside the image moves below it on screens too narrow for both. Leave a colour empty for none.', 'newsletter-wp-plugin' ) . '</p>';
+		echo '</div>';
+	}
+
+	/**
+	 * Plain select.
+	 *
+	 * @param string $name    Field name.
+	 * @param string $id      Field id.
+	 * @param array  $options Value => label.
+	 * @param string $value   Selected value.
+	 * @param string $class   Extra class.
+	 * @return void
+	 */
+	private static function select( string $name, string $id, array $options, string $value, string $class = '' ): void {
+		echo '<select id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '"' . ( '' !== $class ? ' class="' . esc_attr( $class ) . '"' : '' ) . '>';
+		foreach ( $options as $key => $label ) {
+			echo '<option value="' . esc_attr( (string) $key ) . '"' . selected( $value, (string) $key, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		echo '</select>';
+	}
+
+	/**
 	 * Build an HTML id from a field name.
 	 *
 	 * @param string $name Field name.

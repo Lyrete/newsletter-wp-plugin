@@ -23,6 +23,34 @@ class Settings_Page {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_post_nlwp_save_categories', array( __CLASS__, 'save_categories' ) );
 		add_action( 'admin_post_nlwp_delete_category', array( __CLASS__, 'delete_category' ) );
+		add_action( 'wp_ajax_nlwp_header_preview', array( __CLASS__, 'ajax_header_preview' ) );
+	}
+
+	/**
+	 * Render the branding header from the unsaved settings form.
+	 *
+	 * @return void
+	 */
+	public static function ajax_header_preview(): void {
+		if ( ! check_ajax_referer( 'nlwp_header_preview', '_ajax_nonce', false ) ) {
+			wp_send_json_error( array( 'message' => __( 'The page has expired. Reload it to continue.', 'newsletter-wp-plugin' ) ), 403 );
+		}
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'You are not allowed to change these settings.', 'newsletter-wp-plugin' ) ), 403 );
+		}
+
+		$input  = isset( $_POST[ Settings::OPTION ] ) && is_array( $_POST[ Settings::OPTION ] ) ? wp_unslash( $_POST[ Settings::OPTION ] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized by sanitize_header().
+		$header = Email_Renderer::sanitize_header( $input['email']['header'] ?? array() );
+		$html   = Email_Renderer::header_html( $header );
+
+		wp_send_json_success(
+			array(
+				'document' => Admin_Email::preview_document(
+					'' !== $html ? $html : '<p style="color:#646970">' . esc_html__( 'The header is empty.', 'newsletter-wp-plugin' ) . '</p>',
+					'html'
+				),
+			)
+		);
 	}
 
 	/**
@@ -562,9 +590,16 @@ class Settings_Page {
 		echo '</tbody></table>';
 
 		echo '<h2>' . esc_html__( 'Branding', 'newsletter-wp-plugin' ) . '</h2>';
-		echo '<p class="description">' . esc_html__( 'Permanent content added to every email, such as a logo or contact details. HTML is allowed; plain-text emails get a text version. Use the issue introduction for issue-specific text.', 'newsletter-wp-plugin' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Permanent content added to every email. The header is a branding band (logo, text, colours) at the top of HTML emails. The footer, such as contact details, allows HTML and plain-text emails get a text version. Use the issue introduction for issue-specific text.', 'newsletter-wp-plugin' ) . '</p>';
 		echo '<table class="form-table nlwp-compact-table" role="presentation"><tbody>';
-		Admin_Fields::textarea_row( __( 'Header', 'newsletter-wp-plugin' ), self::field_name( 'email[header]' ), (string) $email['header'] );
+		echo '<tr><th scope="row">' . esc_html__( 'Header', 'newsletter-wp-plugin' ) . '</th><td>';
+		Admin_Fields::header_fields( self::field_name( 'email[header]' ), (array) $email['header'] );
+		echo '<details class="nlwp-header-preview" data-nonce="' . esc_attr( wp_create_nonce( 'nlwp_header_preview' ) ) . '">';
+		echo '<summary>' . esc_html__( 'Preview', 'newsletter-wp-plugin' ) . ' <span class="nlwp-header-preview-status" role="status" aria-live="polite"></span></summary>';
+		// Sandboxed like the email preview: no scripts, no same-origin access.
+		echo '<iframe class="nlwp-header-preview-frame" title="' . esc_attr__( 'Header preview', 'newsletter-wp-plugin' ) . '" sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc=""></iframe>';
+		echo '</details>';
+		echo '</td></tr>';
 		Admin_Fields::textarea_row( __( 'Footer', 'newsletter-wp-plugin' ), self::field_name( 'email[footer]' ), (string) $email['footer'] );
 		echo '</tbody></table>';
 

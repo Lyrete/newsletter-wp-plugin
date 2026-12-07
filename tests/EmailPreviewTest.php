@@ -84,14 +84,14 @@ class EmailPreviewTest extends EmailTestCase {
 					'subject'         => 'Unsaved subject',
 					'formatting'      => array( 'languages' => array( 'fi' ), 'primary_language' => 'fi' ),
 					'header_override' => '1',
-					'header'          => 'Draft header',
+					'header'          => array( 'text' => 'Draft header' ),
 				)
 			)
 		);
 
 		$this->assertTrue( $response['success'] );
 		$this->assertSame( 'Unsaved subject', $response['data']['subject'] );
-		$this->assertStringContainsString( 'Draft header', $response['data']['plain'] );
+		$this->assertStringNotContainsString( 'Draft header', $response['data']['plain'], 'The header is HTML only.' );
 		$this->assertStringContainsString( 'Draft header', $response['data']['html'] );
 		$this->assertStringContainsString( 'Syyskokous', $response['data']['plain'] );
 		$this->assertStringNotContainsString( 'Autumn meeting', $response['data']['plain'] );
@@ -178,7 +178,7 @@ class EmailPreviewTest extends EmailTestCase {
 
 	public function test_preview_returns_the_rendered_document(): void {
 		$this->update_settings( array( 'email' => array( 'format' => 'html' ) ) );
-		$response = $this->preview( $this->form( array( 'header_override' => '1', 'header' => '<p>Draft <b>header</b></p>' ) ) );
+		$response = $this->preview( $this->form( array( 'header_override' => '1', 'header' => array( 'text' => 'Draft <b>header</b>' ) ) ) );
 
 		$this->assertStringContainsString( '<p>Draft <b>header</b></p>', $response['data']['document'] );
 		$this->assertStringContainsString( $response['data']['html'], $response['data']['document'] );

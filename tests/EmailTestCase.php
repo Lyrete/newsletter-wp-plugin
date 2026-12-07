@@ -19,7 +19,12 @@ abstract class EmailTestCase extends TestCase {
 					'from_email' => 'newsletter@example.test',
 					'reply_to'   => 'reply@example.test',
 					'format'     => 'plain',
-					'header'     => '<p><a href="https://brand.test">Brand</a></p>',
+					'header'     => array(
+						'image_id'   => 0,
+						'text'       => '<a href="https://brand.test">Brand</a>',
+						'background' => '#123456',
+						'text_color' => '',
+					),
 					'footer'     => "Footer line one\nFooter line two",
 					'formatting' => array(
 						'languages'                    => array( 'en', 'fi' ),

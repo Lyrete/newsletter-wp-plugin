@@ -262,6 +262,9 @@
 		var $cell = $( this ).closest( 'td' );
 		$cell.find( '.nlwp-branding-default' ).prop( 'hidden', this.checked );
 		$cell.find( '.nlwp-branding-custom' ).prop( 'hidden', ! this.checked );
+		if ( this.checked ) {
+			initRichFields( $cell.find( '.nlwp-branding-custom' ) );
+		}
 	} );
 
 	function formatMessage( template, values ) {
@@ -333,6 +336,9 @@
 
 		function refresh() {
 			var request = ++latest;
+			if ( window.tinymce && window.tinymce.triggerSave ) {
+				window.tinymce.triggerSave();
+			}
 			var data = new FormData( $form.get( 0 ) );
 			data.set( 'action', 'nlwp_email_preview' );
 			$status.text( strings.previewUpdating || '' );
@@ -463,6 +469,119 @@
 				$( this ).closest( '.inside' ).find( '.nlwp-plain-note' ).prop( 'hidden', false );
 				$( this ).closest( '.inside' ).find( '.nlwp-rich-note' ).prop( 'hidden', true );
 			}
+		} );
+	} );
+
+	// Branding header: visual text editor and colour pickers. Both report
+	// edits as input/change events so the live previews follow them.
+	function initRichFields( $scope ) {
+		if ( ! window.wp || ! wp.editor || ! wp.editor.initialize ) {
+			return;
+		}
+		$scope.find( 'textarea.nlwp-rich-field' ).each( function () {
+			// TinyMCE misbehaves in hidden containers: start it once shown.
+			if ( ! $( this ).is( ':visible' ) || ( window.tinymce && window.tinymce.get( this.id ) ) ) {
+				return;
+			}
+			wp.editor.initialize( this.id, headerEditorSettings() );
+		} );
+	}
+
+	// The header editor adds a font size list to the description toolbar.
+	function headerEditorSettings() {
+		var settings = visualEditorSettings();
+		settings.tinymce.toolbar1 = 'fontsizeselect,bold,italic,underline,link,unlink,undo,redo';
+		settings.tinymce.fontsize_formats = '12px 14px 16px 18px 20px 24px 28px 32px 40px';
+		return settings;
+	}
+
+	$( document ).on( 'change', '.nlwp-width-preset', function () {
+		var $custom = $( this ).siblings( '.nlwp-width-custom' );
+		$custom.prop( 'hidden', 'custom' !== this.value );
+		if ( 'custom' === this.value ) {
+			$custom.find( 'input' ).trigger( 'focus' );
+		}
+	} );
+
+	$( document ).on( 'tinymce-editor-init', function ( event, editor ) {
+		var textarea = document.getElementById( editor.id );
+		if ( ! textarea || ! $( textarea ).hasClass( 'nlwp-rich-field' ) ) {
+			return;
+		}
+		editor.on( 'change keyup undo redo', function () {
+			editor.save();
+			$( textarea ).trigger( 'input' );
+		} );
+	} );
+
+	$( function () {
+		initRichFields( $( document.body ) );
+
+		if ( $.fn.wpColorPicker ) {
+			$( '.nlwp-color-field' ).each( function () {
+				var $input = $( this );
+				var notify = function () {
+					// The picker sets the value after its callback runs.
+					setTimeout( function () {
+						$input.trigger( 'change' );
+					}, 0 );
+				};
+				$input.wpColorPicker( { change: notify, clear: notify } );
+				// The picker button says "Select Color" for every picker: name it.
+				if ( $input.data( 'label' ) ) {
+					$input.closest( '.wp-picker-container' ).find( '.wp-color-result-text' ).text( $input.data( 'label' ) );
+				}
+			} );
+		}
+	} );
+
+	// Settings → Email: collapsible preview of the branding header.
+	$( function () {
+		$( '.nlwp-header-preview' ).each( function () {
+			var details = this;
+			var $cell = $( details ).closest( 'td' );
+			var $frame = $( details ).find( '.nlwp-header-preview-frame' );
+			var $status = $( details ).find( '.nlwp-header-preview-status' );
+			var timer = null;
+			var latest = 0;
+
+			function refresh() {
+				if ( ! details.open || ! window.ajaxurl ) {
+					return;
+				}
+				if ( window.tinymce && window.tinymce.triggerSave ) {
+					window.tinymce.triggerSave();
+				}
+				var request = ++latest;
+				var data = $cell.find( '.nlwp-header-fields :input' ).serializeArray();
+				data.push( { name: 'action', value: 'nlwp_header_preview' } );
+				data.push( { name: '_ajax_nonce', value: $( details ).data( 'nonce' ) } );
+				$status.text( strings.headerPreviewUpdating || '' );
+
+				$.post( window.ajaxurl, $.param( data ), null, 'json' ).done( function ( response ) {
+					if ( request !== latest ) {
+						return;
+					}
+					if ( ! response || ! response.success ) {
+						$status.text( ( response && response.data && response.data.message ) || strings.previewFailed || '' );
+						return;
+					}
+					$frame.attr( 'srcdoc', response.data.document );
+					$status.text( '' );
+				} ).fail( function () {
+					if ( request === latest ) {
+						$status.text( strings.previewFailed || '' );
+					}
+				} );
+			}
+
+			function schedule() {
+				clearTimeout( timer );
+				timer = setTimeout( refresh, 400 );
+			}
+
+			$( details ).on( 'toggle', refresh );
+			$cell.on( 'input change', '.nlwp-header-fields', schedule );
 		} );
 	} );
 }( jQuery ) );

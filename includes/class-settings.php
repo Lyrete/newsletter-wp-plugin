@@ -116,7 +116,15 @@ class Settings {
 				'from_email' => '',
 				'reply_to'   => '',
 				'format'     => 'plain',
-				'header'     => '',
+				'header'     => array(
+					'image_id'    => 0,
+					'image_width' => 0,
+					'image_align' => 'center',
+					'layout'      => 'stacked',
+					'text'        => '',
+					'background'  => '',
+					'text_color'  => '',
+				),
 				'footer'     => '',
 				'formatting' => array(
 					'languages'                    => array(),
@@ -215,6 +223,8 @@ class Settings {
 
 		$colors = is_array( $settings['appearance']['colors'] ?? null ) ? $settings['appearance']['colors'] : array();
 		$settings['appearance']['colors'] = wp_parse_args( $colors, $defaults['appearance']['colors'] );
+
+		$settings['email']['header'] = Email_Renderer::sanitize_header( $settings['email']['header'] );
 
 		$email_formatting = is_array( $settings['email']['formatting'] ?? null ) ? $settings['email']['formatting'] : array();
 		$settings['email']['formatting'] = wp_parse_args( $email_formatting, $defaults['email']['formatting'] );
@@ -421,9 +431,10 @@ class Settings {
 			$formatting = isset( $email['formatting'] ) && is_array( $email['formatting'] ) ? $email['formatting'] : array();
 			$settings['email']['formatting'] = Email_Renderer::sanitize_formatting( $formatting, $settings );
 
-			foreach ( array( 'header', 'footer' ) as $key ) {
-				$settings['email'][ $key ] = isset( $email[ $key ] ) ? trim( wp_kses_post( (string) $email[ $key ] ) ) : (string) ( $settings['email'][ $key ] ?? '' );
+			if ( isset( $email['header'] ) ) {
+				$settings['email']['header'] = Email_Renderer::sanitize_header( $email['header'] );
 			}
+			$settings['email']['footer'] = isset( $email['footer'] ) ? trim( wp_kses_post( (string) $email['footer'] ) ) : (string) ( $settings['email']['footer'] ?? '' );
 		}
 
 		if ( '' === $tab || 'layout' === $tab ) {

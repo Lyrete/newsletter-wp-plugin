@@ -112,6 +112,15 @@ The text falls back to the next language in the order set under Settings → Lan
 
 == Changelog ==
 
+= 0.4.5 =
+* Changed: The email header is now a branding band built from an image, text and colours instead of raw HTML (Settings → Email → Branding). Each issue can still override it on the compose screen. Headers saved earlier are kept as the header text.
+* Added: Header image width presets (Small, Medium, Large, Full width) or a custom width, up to 600 px. The image is embedded in the email like event pictures.
+* Added: Header text uses the visual editor, with a font size list.
+* Added: Header background and text colours. Links in the header follow the text colour.
+* Added: Header position (left, center or right) aligns the image and the text together, and the text goes below or beside the image. Text beside the image moves below it on screens too narrow for both.
+* Added: A collapsible preview of the header on Settings → Email that updates as you edit.
+* Changed: The header only appears in HTML emails. Plain-text emails no longer include it; the footer is unchanged.
+
 = 0.4.4 =
 * Changed: Pictures in HTML emails are embedded in the email instead of loaded from the website, so they show even when the mail client blocks remote images. They are no longer also sent as a separate attachment. Plain-text emails still attach the file.
 * Added: HTML emails include the plain-text version too, for mail clients that do not show HTML.

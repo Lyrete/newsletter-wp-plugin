@@ -259,25 +259,41 @@ class Admin_Email {
 			return 'formatting[' . $name . ']';
 		} );
 
-		foreach ( array( 'header' => __( 'Header', 'newsletter-wp-plugin' ), 'footer' => __( 'Footer', 'newsletter-wp-plugin' ) ) as $part => $label ) {
-			$default  = (string) ( $settings['email'][ $part ] ?? '' );
-			$override = '1' === (string) get_post_meta( $issue->ID, '_nlwp_email_' . $part . '_override', true );
-			$value    = $override ? (string) get_post_meta( $issue->ID, '_nlwp_email_' . $part, true ) : $default;
-			$id       = 'nlwp-email-' . $part;
+		$header_override = '1' === (string) get_post_meta( $issue->ID, '_nlwp_email_header_override', true );
+		$header_default  = Email_Renderer::header_html( Email_Renderer::sanitize_header( $settings['email']['header'] ?? array() ) );
+		$header_value    = $header_override
+			? Email_Renderer::sanitize_header( get_post_meta( $issue->ID, '_nlwp_email_header', true ) )
+			: Email_Renderer::sanitize_header( $settings['email']['header'] ?? array() );
 
-			echo '<tr class="nlwp-branding-row"><th scope="row"><label for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label></th><td>';
-			echo '<label class="nlwp-branding-toggle"><input type="checkbox" name="' . esc_attr( $part ) . '_override" value="1"' . checked( $override, true, false ) . '> ' . esc_html__( 'Override for this issue', 'newsletter-wp-plugin' ) . '</label>';
-			echo '<div class="nlwp-branding-default"' . ( $override ? ' hidden' : '' ) . '>';
-			echo '' !== trim( $default )
-				? '<pre class="nlwp-branding-preview">' . esc_html( $default ) . '</pre>'
-				: '<p class="description">' . esc_html__( 'No default set on the Email settings tab.', 'newsletter-wp-plugin' ) . '</p>';
-			echo '</div>';
-			echo '<div class="nlwp-branding-custom"' . ( $override ? '' : ' hidden' ) . '>';
-			echo '<textarea id="' . esc_attr( $id ) . '" class="large-text code" rows="3" name="' . esc_attr( $part ) . '">' . esc_textarea( $value ) . '</textarea>';
-			echo '<p class="description">' . esc_html__( 'HTML is allowed. Leave empty to send this issue without it.', 'newsletter-wp-plugin' ) . '</p>';
-			echo '</div>';
-			echo '</td></tr>';
-		}
+		echo '<tr class="nlwp-branding-row"><th scope="row">' . esc_html__( 'Header', 'newsletter-wp-plugin' ) . '</th><td>';
+		echo '<label class="nlwp-branding-toggle"><input type="checkbox" name="header_override" value="1"' . checked( $header_override, true, false ) . '> ' . esc_html__( 'Override for this issue', 'newsletter-wp-plugin' ) . '</label>';
+		echo '<div class="nlwp-branding-default"' . ( $header_override ? ' hidden' : '' ) . '>';
+		echo '' !== $header_default
+			? '<div class="nlwp-branding-preview nlwp-header-default">' . wp_kses_post( $header_default ) . '</div>'
+			: '<p class="description">' . esc_html__( 'No default set on the Email settings tab.', 'newsletter-wp-plugin' ) . '</p>';
+		echo '</div>';
+		echo '<div class="nlwp-branding-custom"' . ( $header_override ? '' : ' hidden' ) . '>';
+		Admin_Fields::header_fields( 'header', $header_value );
+		echo '<p class="description">' . esc_html__( 'Leave the image and text empty to send this issue without a header.', 'newsletter-wp-plugin' ) . '</p>';
+		echo '</div>';
+		echo '</td></tr>';
+
+		$default  = (string) ( $settings['email']['footer'] ?? '' );
+		$override = '1' === (string) get_post_meta( $issue->ID, '_nlwp_email_footer_override', true );
+		$value    = $override ? (string) get_post_meta( $issue->ID, '_nlwp_email_footer', true ) : $default;
+
+		echo '<tr class="nlwp-branding-row"><th scope="row"><label for="nlwp-email-footer">' . esc_html__( 'Footer', 'newsletter-wp-plugin' ) . '</label></th><td>';
+		echo '<label class="nlwp-branding-toggle"><input type="checkbox" name="footer_override" value="1"' . checked( $override, true, false ) . '> ' . esc_html__( 'Override for this issue', 'newsletter-wp-plugin' ) . '</label>';
+		echo '<div class="nlwp-branding-default"' . ( $override ? ' hidden' : '' ) . '>';
+		echo '' !== trim( $default )
+			? '<pre class="nlwp-branding-preview">' . esc_html( $default ) . '</pre>'
+			: '<p class="description">' . esc_html__( 'No default set on the Email settings tab.', 'newsletter-wp-plugin' ) . '</p>';
+		echo '</div>';
+		echo '<div class="nlwp-branding-custom"' . ( $override ? '' : ' hidden' ) . '>';
+		echo '<textarea id="nlwp-email-footer" class="large-text code" rows="3" name="footer">' . esc_textarea( $value ) . '</textarea>';
+		echo '<p class="description">' . esc_html__( 'HTML is allowed. Leave empty to send this issue without it.', 'newsletter-wp-plugin' ) . '</p>';
+		echo '</div>';
+		echo '</td></tr>';
 
 		echo '</tbody></table>';
 
@@ -421,12 +437,13 @@ class Admin_Email {
 			'_nlwp_email_subject'           => sanitize_text_field( (string) ( $post['subject'] ?? '' ) ),
 		);
 
-		foreach ( array( 'header', 'footer' ) as $part ) {
-			$override = ! empty( $post[ $part . '_override' ] );
+		$header_override = ! empty( $post['header_override'] );
+		$footer_override = ! empty( $post['footer_override'] );
 
-			$meta[ '_nlwp_email_' . $part . '_override' ] = $override ? '1' : null;
-			$meta[ '_nlwp_email_' . $part ]               = $override ? wp_kses_post( (string) ( $post[ $part ] ?? '' ) ) : null;
-		}
+		$meta['_nlwp_email_header_override'] = $header_override ? '1' : null;
+		$meta['_nlwp_email_header']          = $header_override ? Email_Renderer::sanitize_header( $post['header'] ?? array() ) : null;
+		$meta['_nlwp_email_footer_override'] = $footer_override ? '1' : null;
+		$meta['_nlwp_email_footer']          = $footer_override ? wp_kses_post( (string) ( $post['footer'] ?? '' ) ) : null;
 
 		return $meta;
 	}

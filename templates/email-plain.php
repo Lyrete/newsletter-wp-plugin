@@ -2,7 +2,8 @@
 /**
  * Plain-text email template.
  *
- * Layout: header, title and intro; an event list grouped by category;
+ * Layout: title and intro (the branding header is HTML only, so $header
+ * is empty here); an event list grouped by category;
  * then every event as one numbered run, each followed by a divider; footer.
  *
  * @package NewsletterPublisher
